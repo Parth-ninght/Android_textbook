@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-type BackCallback = () => void;
+type BackCallback = () => void | boolean;
 const backCallbackStack: BackCallback[] = [];
 let ignoreNextPopStateCount = 0;
 
@@ -14,12 +14,16 @@ if (typeof window !== 'undefined') {
     // If there are callbacks in the stack, we pop the top one and execute it
     if (backCallbackStack.length > 0) {
       const cb = backCallbackStack.pop();
-      if (cb) cb();
+      if (cb && cb() === false) {
+        // A busy dialog can veto back without losing its history entry.
+        window.history.pushState({ isAppModal: true }, '');
+        backCallbackStack.push(cb);
+      }
     }
   });
 }
 
-export function useHardwareBack(isOpen: boolean, close: () => void) {
+export function useHardwareBack(isOpen: boolean, close: BackCallback) {
   const closeRef = useRef(close);
   
   useEffect(() => {
@@ -30,7 +34,7 @@ export function useHardwareBack(isOpen: boolean, close: () => void) {
     if (!isOpen) return;
 
     const callback = () => {
-      closeRef.current();
+      return closeRef.current();
     };
 
     // Push state to history

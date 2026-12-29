@@ -5,6 +5,7 @@ export interface WriterProps {
   settings: AppSettings;
   onOpenSettings: () => void;
   isActiveTab?: boolean;
+  onReady?: () => void;
 }
 
 export type DocItemType = 'outlines' | 'settings' | 'characters';

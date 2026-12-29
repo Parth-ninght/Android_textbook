@@ -1,22 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useHardwareBack } from '../hooks/useHardwareBack';
 import { useLocalStorage } from '../store';
-import { Diary, Folder, AppSettings } from '../types';
+import { Diary, AppSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid';
-import { Plus, ChevronLeft, Trash2, Sun, CloudRain, Smile, Frown, Laugh, Meh, Angry, Cloud, Snowflake, Wind, Folder as FolderIcon, FolderPlus, GripVertical, CheckCircle2, Circle, Download, X, Undo, Redo, Settings } from 'lucide-react';
+import { Plus, ChevronLeft, Trash2, Sun, CloudRain, Smile, Frown, Laugh, Meh, Angry, Cloud, Snowflake, Wind, FolderPlus, GripVertical, CheckCircle2, Circle, Download, X, Undo, Redo, Settings } from 'lucide-react';
 import { format } from 'date-fns';
-import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useLongPress } from '../hooks/useLongPress';
-import { exportToZip } from '../lib/export';
+import { bringToFront, diaryMonths } from '../lib/entries';
+import { useEntryList } from './entries/useEntryList';
+import { FolderBar, FolderDialog } from './entries/Folders';
+import { StorageStatusView, useTabReady } from './StorageStatusView';
+import { EntryList } from './entries/EntryList';
 import { DebouncedTextarea } from './DebouncedInputs';
 import { MarkdownToolbar } from './MarkdownToolbar';
-import { MarkdownViewer } from './MarkdownViewer';
-import { Eye, EyeOff, Code, AlignLeft } from 'lucide-react';
-import { RichEditor } from './RichEditor';
+import { MarkdownViewer, RichEditor } from './entries/Editors';
+import { Eye, Code, AlignLeft } from 'lucide-react';
 import { stripMarkdown } from '../lib/utils';
 
+const monthOf = (date: string) => date.slice(0, 4) + '年' + date.slice(5, 7) + '月';
 const MOODS = ['smile', 'laugh', 'meh', 'frown', 'angry'];
 const WEATHERS = ['sun', 'cloud', 'rain', 'snow', 'wind'];
 
@@ -49,25 +53,7 @@ interface DiaryProps {
   settings: AppSettings;
   onOpenSettings: () => void;
   isActiveTab?: boolean;
-}
-
-function FolderItem({ folder, isSelectMode, isSelected, onLongPress, onClick, onDoubleClick }: any) {
-  const longPressProps = useLongPress(onLongPress, onClick);
-
-  return (
-    <button
-      {...longPressProps}
-      onDoubleClick={onDoubleClick}
-      className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1 select-none ${
-        isSelectMode && isSelected ? 'bg-orange-500 text-white' :
-        !isSelectMode && isSelected ? 'bg-orange-100 text-orange-700' : 
-        'bg-gray-100 text-gray-600 hover:bg-gray-200'
-      }`}
-    >
-      <FolderIcon size={14} />
-      {folder.name}
-    </button>
-  );
+  onReady?: () => void;
 }
 
 interface SortableDiaryItemProps {
@@ -80,6 +66,7 @@ interface SortableDiaryItemProps {
 }
 
 function SortableDiaryItem({ diary, onClick, onLongPress, isSelectMode, isSelected }: SortableDiaryItemProps) {
+  const preview = React.useMemo(() => stripMarkdown(diary.content), [diary.content]);
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: diary.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
 
@@ -99,37 +86,31 @@ function SortableDiaryItem({ diary, onClick, onLongPress, isSelectMode, isSelect
       )}
       <div {...longPressProps} className="flex-1 cursor-pointer overflow-hidden select-none active:opacity-60 transition-opacity">
         <div className="flex justify-between items-start mb-2">
-          <span className="font-bold text-xl text-gray-800 font-serif">{format(new Date(diary.date), 'dd')}</span>
+          <span className="font-bold text-xl text-gray-800 font-serif">{diary.date.slice(8, 10)}</span>
           <div className="flex gap-2 text-gray-400">
+            {diary.syncConflict && <span className="text-xs text-amber-700">冲突副本</span>}
             {getMoodIcon(diary.mood, 16, "text-gray-400")}
             {getWeatherIcon(diary.weather, 16, "text-gray-400")}
           </div>
         </div>
-        <p className="text-gray-600 text-sm line-clamp-3 leading-relaxed font-serif">{stripMarkdown(diary.content) || '...'}</p>
+        <p className="text-gray-600 text-sm line-clamp-3 leading-relaxed font-serif">{preview || '...'}</p>
       </div>
     </div>
   );
 }
 
-export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isActiveTab = true }: DiaryProps) {
-  const [diaries, setDiaries] = useLocalStorage<Diary[]>('app_diaries', []);
-  const [folders, setFolders] = useLocalStorage<Folder[]>('app_diary_folders', []);
+export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isActiveTab = true, onReady }: DiaryProps) {
   const [activeDiaryId, setActiveDiaryId] = useState<string | null>(null);
-  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
-
-  // Selection state
-  const [isSelectMode, setIsSelectMode] = useState(false);
-  const [selectedDiaryIds, setSelectedDiaryIds] = useState<string[]>([]);
-  const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
-
-  // Modals state
-  const [showFolderModal, setShowFolderModal] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-  const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
+  const {
+    items: diaries, setItems: setDiaries, displayed: displayedDiaries, folders, status, handleDragEnd,
+    isSelectMode, selectedIds, count, handleExport, handleBatchDelete, cancelSelection,
+    startSelection, toggleSelection, activeFolderId, folderControls, openFolderModal,
+  } = useEntryList('diary', isActiveTab);
+  const monthOrder = React.useMemo(() => [...diaryMonths(displayedDiaries).values()].flat(), [displayedDiaries]);
 
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const richEditorRef = React.useRef<HTMLDivElement>(null);
-  
+
   // viewMode: 'rich' (default), 'raw' (pure editor), 'preview' (read-only)
   const [viewMode, setViewMode] = useLocalStorage<'rich' | 'raw' | 'preview'>('app_diary_viewMode', 'rich');
 
@@ -150,72 +131,16 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
   };
 
   useHardwareBack(isActiveTab && activeDiaryId !== null, handleExitDiary);
-  useHardwareBack(isActiveTab && activeFolderId !== null, () => setActiveFolderId(null));
-  useHardwareBack(isActiveTab && isSelectMode, () => {
-    setIsSelectMode(false);
-    setSelectedDiaryIds([]);
-    setSelectedFolderIds([]);
-  });
-  useHardwareBack(isActiveTab && showFolderModal, () => setShowFolderModal(false));
-  useHardwareBack(isActiveTab && folderToDelete !== null, () => setFolderToDelete(null));
-
   useEffect(() => {
     if (isActiveTab) {
       setIsEditing(activeDiaryId !== null);
     }
   }, [activeDiaryId, setIsEditing, isActiveTab]);
 
-  useEffect(() => {
-    if (!activeDiaryId) {
-      setDiaries(prev => {
-        const filtered = prev.filter(d => d.content.trim() || d.weather?.trim() || d.mood?.trim());
-        return filtered.length === prev.length ? prev : filtered;
-      });
-    }
-  }, [activeDiaryId]);
-
-  const displayedDiaries = diaries
-    .filter(d => activeFolderId === null || d.folderId === activeFolderId)
-    .sort((a, b) => {
-      const orderA = a.order ?? a.updatedAt ?? 0;
-      const orderB = b.order ?? b.updatedAt ?? 0;
-      return orderB - orderA;
-    });
-
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      const oldIndex = displayedDiaries.findIndex(d => d.id === active.id);
-      const newIndex = displayedDiaries.findIndex(d => d.id === over.id);
-      
-      const reordered = arrayMove(displayedDiaries, oldIndex, newIndex);
-      const baseOrder = Date.now();
-      
-      setDiaries(prev => {
-        const updatedDiaries = [...prev];
-        reordered.forEach((diary: any, index) => {
-          const diaryIndex = updatedDiaries.findIndex(d => d.id === diary.id);
-          if (diaryIndex > -1) {
-            updatedDiaries[diaryIndex] = { ...updatedDiaries[diaryIndex], order: baseOrder - index * 1000 };
-          }
-        });
-        return updatedDiaries;
-      });
-    }
-  };
-
-  const createFolder = () => {
-    if (newFolderName.trim()) {
-      setFolders([...folders, { id: uuidv4(), name: newFolderName.trim(), type: 'diary', order: Date.now() }]);
-      setNewFolderName('');
-      setShowFolderModal(false);
-    }
-  };
 
   const createDiary = () => {
     const now = Date.now();
@@ -254,77 +179,15 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
     setActiveDiaryId(null);
   };
 
-  const deleteFolder = () => {
-    if (folderToDelete) {
-      setFolders(folders.filter(f => f.id !== folderToDelete));
-      setDiaries(diaries.map(d => d.folderId === folderToDelete ? { ...d, folderId: null } : d));
-      setActiveFolderId(null);
-      setFolderToDelete(null);
-    }
-  };
-
-  const handleExport = () => {
-    const diariesToExport = diaries.filter(d => selectedDiaryIds.includes(d.id) || (d.folderId && selectedFolderIds.includes(d.folderId)));
-    
-    exportToZip({
-      diaries: diariesToExport,
-      diaryFolders: folders
-    });
-    
-    setIsSelectMode(false);
-    setSelectedDiaryIds([]);
-    setSelectedFolderIds([]);
-  };
-
-  const handleBatchDelete = () => {
-    const totalSelected = selectedDiaryIds.length + selectedFolderIds.length;
-    if (totalSelected === 0) return;
-    if (window.confirm(`确定要删除选中的 ${totalSelected} 个项目吗？此操作无法撤销。`)) {
-      if (selectedDiaryIds.length > 0) {
-        setDiaries(prev => prev.filter(d => !selectedDiaryIds.includes(d.id)));
-      }
-      if (selectedFolderIds.length > 0) {
-        setFolders(prev => prev.filter(f => !selectedFolderIds.includes(f.id)));
-        setDiaries(prev =>
-          prev.map(d => (selectedFolderIds.includes(d.folderId || '') ? { ...d, folderId: undefined } : d))
-        );
-        if (selectedFolderIds.includes(activeFolderId || '')) {
-          setActiveFolderId(null);
-        }
-      }
-      setSelectedDiaryIds([]);
-      setSelectedFolderIds([]);
-      setIsSelectMode(false);
-    }
-  };
-
-  const toggleDiarySelection = (id: string) => {
-    setSelectedDiaryIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-  };
-
-  const toggleFolderSelection = (id: string) => {
-    setSelectedFolderIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-  };
-
-  const handleDiaryLongPress = (id: string) => {
-    if (!isSelectMode) {
-      setIsSelectMode(true);
-      setSelectedDiaryIds([id]);
-    }
-  };
-
-  const handleFolderLongPress = (id: string) => {
-    if (!isSelectMode) {
-      setIsSelectMode(true);
-      setSelectedFolderIds([id]);
-    }
-  };
+  useTabReady(status, onReady);
+  if (status === 'loading') return null;
+  if (status === 'error') return <StorageStatusView status={status} />;
 
   if (activeDiaryId && activeDiary) {
     return (
       <div className="flex flex-col h-full bg-[#fdfbf7]">
         <div className="flex items-center justify-between p-4 border-b border-orange-100 bg-white">
-          <button onClick={handleExitDiary} className="p-2 -ml-2 text-gray-600">
+          <button aria-label="返回列表" onClick={handleExitDiary} className="p-2 -ml-2 text-gray-600">
             <ChevronLeft size={24} />
           </button>
           <div className="flex items-center gap-2">
@@ -339,23 +202,23 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
               ))}
             </select>
             <div className="flex bg-gray-100/50 rounded-lg p-1 overflow-hidden ml-2">
-               <button 
-                  onClick={() => setViewMode('rich')} 
-                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'rich' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`} 
+               <button
+                  onClick={() => setViewMode('rich')}
+                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'rich' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                   title="修饰模式"
                >
                  <AlignLeft size={16} />
                </button>
-               <button 
-                  onClick={() => setViewMode('raw')} 
-                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'raw' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`} 
+               <button
+                  onClick={() => setViewMode('raw')}
+                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'raw' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                   title="纯编辑模式"
                >
                  <Code size={16} />
                </button>
-               <button 
-                  onClick={() => setViewMode('preview')} 
-                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'preview' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`} 
+               <button
+                  onClick={() => setViewMode('preview')}
+                  className={`p-1.5 rounded-md transition-colors ${viewMode === 'preview' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                   title="预览模式"
                >
                  <Eye size={16} />
@@ -386,12 +249,13 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
         </div>
         <div className="flex-1 overflow-y-auto p-6 flex flex-col">
           <div className="text-center mb-6">
-            <h2 className="text-2xl font-serif text-gray-800">{format(new Date(activeDiary.date), 'dd')}</h2>
-            <p className="text-sm text-gray-500">{format(new Date(activeDiary.date), 'yyyy年MM月')}</p>
+            <h2 className="text-2xl font-serif text-gray-800">{activeDiary.date.slice(8, 10)}</h2>
+            <p className="text-sm text-gray-500">{monthOf(activeDiary.date)}</p>
           </div>
           {viewMode === 'preview' && (
             <MarkdownViewer
                content={activeDiary.content}
+               onContentChange={content => updateDiary(activeDiary.id, { content })}
                className="flex-1 w-full"
             />
           )}
@@ -421,46 +285,38 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
     );
   }
 
-  // Group diaries by month for display
-  const groupedDiaries = displayedDiaries.reduce((acc, diary) => {
-    const month = format(new Date(diary.date), 'yyyy年MM月');
-    if (!acc[month]) acc[month] = [];
-    acc[month].push(diary);
-    return acc;
-  }, {} as Record<string, Diary[]>);
-
   return (
     <div className="flex flex-col h-full bg-[#fdfbf7] relative">
       <div className="p-4 bg-white border-b border-orange-100 flex justify-between items-center sticky top-0 z-10">
         <h1 className="text-xl font-bold text-gray-800 font-serif">
-          {isSelectMode ? `已选择 ${selectedDiaryIds.length + selectedFolderIds.length} 项` : '岁月拾遗'}
+          {isSelectMode ? `已选择 ${count} 项` : '岁月拾遗'}
         </h1>
         <div className="flex gap-2">
           {isSelectMode ? (
             <>
               <button
                 onClick={handleBatchDelete}
-                disabled={selectedDiaryIds.length + selectedFolderIds.length === 0}
+                disabled={count === 0}
                 className="p-2 text-red-600 hover:bg-red-50 rounded-full flex items-center gap-1 text-sm font-medium disabled:opacity-40"
                 title="批量删除"
               >
                 <Trash2 size={20} />
                 删除
               </button>
-              <button onClick={handleExport} className="p-2 text-orange-600 hover:bg-orange-50 rounded-full flex items-center gap-1 text-sm font-medium">
+              <button disabled={!count} onClick={handleExport} className="p-2 text-orange-600 hover:bg-orange-50 rounded-full flex items-center gap-1 text-sm font-medium">
                 <Download size={20} />
                 导出
               </button>
-              <button onClick={() => { setIsSelectMode(false); setSelectedDiaryIds([]); setSelectedFolderIds([]); }} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
+              <button onClick={cancelSelection} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
                 <X size={20} />
               </button>
             </>
           ) : (
             <>
-              <button onClick={() => setShowFolderModal(true)} className="p-2 text-gray-500 hover:text-orange-600 rounded-full">
+              <button aria-label="新建文件夹" onClick={openFolderModal} className="p-2 text-gray-500 hover:text-orange-600 rounded-full">
                 <FolderPlus size={20} />
               </button>
-              <button onClick={onOpenSettings} className="p-2 text-gray-500 hover:text-gray-800 rounded-full">
+              <button aria-label="设置" onClick={onOpenSettings} className="p-2 text-gray-500 hover:text-gray-800 rounded-full">
                 <Settings size={20} />
               </button>
             </>
@@ -468,113 +324,53 @@ export default function DiaryTab({ setIsEditing, settings, onOpenSettings, isAct
         </div>
       </div>
 
-      {/* Folders Bar */}
-      <div className="bg-white border-b border-orange-50 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
-        <button
-          onClick={() => !isSelectMode && setActiveFolderId(null)}
-          className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeFolderId === null && !isSelectMode ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-        >
-          全部
-        </button>
-        {folders.map(folder => (
-          <FolderItem
-            key={folder.id}
-            folder={folder}
-            isSelectMode={isSelectMode}
-            isSelected={isSelectMode ? selectedFolderIds.includes(folder.id) : activeFolderId === folder.id}
-            onLongPress={() => handleFolderLongPress(folder.id)}
-            onClick={() => {
-              if (isSelectMode) toggleFolderSelection(folder.id);
-              else setActiveFolderId(folder.id);
-            }}
-            onDoubleClick={() => !isSelectMode && setFolderToDelete(folder.id)}
-          />
-        ))}
-      </div>
+      <FolderBar controls={folderControls} />
 
       <div className="flex-1 overflow-y-auto p-4">
         {displayedDiaries.length === 0 ? (
           <div className="text-center text-gray-400 mt-20 font-serif">写下第一篇日记吧</div>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={displayedDiaries.map(d => d.id)} strategy={verticalListSortingStrategy}>
-              {(Object.entries(groupedDiaries) as [string, Diary[]][]).map(([month, monthDiaries]) => (
+          <EntryList key={activeFolderId} items={monthOrder} sensors={sensors} onDragEnd={handleDragEnd}>
+            {rows => [...diaryMonths(rows)].map(([month, monthDiaries]) => (
                 <div key={month} className="mb-8">
-                  <h2 className="text-lg font-bold text-gray-700 mb-4 font-serif sticky top-0 bg-[#fdfbf7] py-2 z-0">{month}</h2>
+                  <h2 className="text-lg font-bold text-gray-700 mb-4 font-serif sticky top-0 bg-[#fdfbf7] py-2 z-0">{monthOf(month)}</h2>
                   <div className="space-y-4 border-l-2 border-orange-200 ml-3 pl-6 relative">
                     {monthDiaries.map(diary => (
                       <div key={diary.id} className="relative">
                         <div className="absolute -left-[33px] top-4 w-4 h-4 rounded-full bg-orange-400 border-4 border-[#fdfbf7] z-10" />
-                        <SortableDiaryItem 
-                          diary={diary} 
+                        <SortableDiaryItem
+                          diary={diary}
                           isSelectMode={isSelectMode}
-                          isSelected={selectedDiaryIds.includes(diary.id)}
-                          onLongPress={() => handleDiaryLongPress(diary.id)}
+                          isSelected={selectedIds.has(diary.id)}
+                          onLongPress={() => startSelection(diary.id)}
                           onClick={() => {
-                            if (isSelectMode) toggleDiarySelection(diary.id);
+                            if (isSelectMode) toggleSelection(diary.id);
                             else {
                               setActiveDiaryId(diary.id);
-                              if (settings.bringToFrontOnRead !== false) {
-                                const now = Date.now();
-                                setDiaries(prev => prev.map(d => d.id === diary.id ? { ...d, order: now } : d));
-                              }
+                              if (settings.bringToFrontOnRead !== false) setDiaries(prev => bringToFront(prev, diary.id));
                             }
-                          }} 
+                          }}
                         />
                       </div>
                     ))}
                   </div>
                 </div>
               ))}
-            </SortableContext>
-          </DndContext>
+          </EntryList>
         )}
       </div>
 
       {/* Floating Action Button */}
       {!isSelectMode && (
         <button
-          onClick={createDiary}
+          aria-label="新建日记" onClick={createDiary}
           className="absolute right-4 bottom-6 p-4 bg-orange-500 text-white rounded-full shadow-lg hover:bg-orange-600 hover:shadow-xl transition-all active:scale-95 z-50 pointer-events-auto"
         >
           <Plus size={24} />
         </button>
       )}
 
-      {/* Create Folder Modal */}
-      {showFolderModal && (
-        <div className="absolute inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6">
-            <h2 className="text-lg font-bold text-gray-800 mb-4">新建文件夹</h2>
-            <input
-              type="text"
-              placeholder="文件夹名称"
-              value={newFolderName}
-              onChange={e => setNewFolderName(e.target.value)}
-              className="w-full p-3 border border-gray-200 rounded-xl mb-4 outline-none focus:border-orange-500"
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowFolderModal(false)} className="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-lg">取消</button>
-              <button onClick={createFolder} className="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600">创建</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Folder Modal */}
-      {folderToDelete && (
-        <div className="absolute inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6">
-            <h2 className="text-lg font-bold text-gray-800 mb-2">删除文件夹</h2>
-            <p className="text-gray-500 mb-6">确定要删除这个文件夹吗？里面的日记将被移至"全部"中。</p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setFolderToDelete(null)} className="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-lg">取消</button>
-              <button onClick={deleteFolder} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">删除</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FolderDialog controls={folderControls} />
     </div>
   );
 }

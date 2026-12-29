@@ -15,6 +15,7 @@ export interface Note {
 }
 
 export interface Diary {
+  syncConflict?: boolean;
   id: string;
   folderId?: string | null;
   date: string; // YYYY-MM-DD
@@ -71,4 +72,3 @@ export interface AppSettings {
   webdavUser?: string;
   webdavPassword?: string;
 }
-

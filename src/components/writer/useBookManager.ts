@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocalStorage } from '../../store';
 import { Book, Chapter, DocItem, AppSettings } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { DocItemType, BookTabType, StatsModalData } from './types';
+import { addMissingVolumes, discardBlankDocument, isBlankBook, type NewDocument } from '../../lib/books';
 import { getNextChapterTitle } from './utils';
 
 export function useBookManager(settings: AppSettings) {
-  const [books, setBooks] = useLocalStorage<Book[]>('app_books', []);
+  const [books, setBooks, booksStatus] = useLocalStorage<Book[]>('app_books', []);
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
@@ -17,132 +18,30 @@ export function useBookManager(settings: AppSettings) {
   const [statsModal, setStatsModal] = useState<StatsModalData | null>(null);
   const [bookSession, setBookSession] = useState<{ time: number; words: number } | null>(null);
 
-  // Auto add default volumes if missing
+  const createdDocument = useRef<NewDocument | null>(null);
+  const createdBook = useRef<string | null>(null);
+
   useEffect(() => {
+    if (booksStatus === 'ready') setBooks(addMissingVolumes);
+  }, [booksStatus, setBooks]);
+
+  // Unmounting inputs flush their last keystrokes before this effect runs.
+  useEffect(() => {
+    if (activeChapterId || activeDraftId || activeOutlineId || activeSettingId || activeCharacterId) return;
+    const created = createdDocument.current;
+    createdDocument.current = null;
+    if (created) setBooks(prev => discardBlankDocument(prev, created));
+  }, [activeChapterId, activeDraftId, activeOutlineId, activeSettingId, activeCharacterId, setBooks]);
+
+  useEffect(() => {
+    const id = createdBook.current;
+    if (activeBookId || !id) return;
+    createdBook.current = null;
     setBooks(prev => {
-      let changed = false;
-      const newBooks = prev.map(book => {
-        let bookChanged = false;
-        const newBook = { ...book };
-
-        const collections = [
-          { key: 'chapters', defaultTitle: '第一卷' },
-          { key: 'outlines', defaultTitle: '默认大纲' },
-          { key: 'characters', defaultTitle: '主要角色' },
-          { key: 'settings', defaultTitle: '默认设定' }
-        ] as const;
-
-        collections.forEach(({ key, defaultTitle }) => {
-          const items = (newBook[key] || []) as any[];
-          if (items.length > 0) {
-            const hasVolume = items.some((i: any) => i.isVolume);
-            if (!hasVolume || !items[0].isVolume) {
-              (newBook as any)[key] = [
-                {
-                  id: uuidv4(),
-                  title: defaultTitle,
-                  content: '',
-                  wordCount: 0,
-                  updatedAt: Date.now(),
-                  isVolume: true
-                },
-                ...items
-              ];
-              bookChanged = true;
-            }
-          }
-        });
-
-        if (bookChanged) changed = true;
-        return bookChanged ? newBook : book;
-      });
-      return changed ? newBooks : prev;
+      const book = prev.find(b => b.id === id);
+      return book && isBlankBook(book) ? prev.filter(b => b !== book) : prev;
     });
-  }, []);
-
-  // Clean empty items when leaving editors
-  useEffect(() => {
-    if (
-      !activeChapterId &&
-      !activeDraftId &&
-      !activeOutlineId &&
-      !activeSettingId &&
-      !activeCharacterId &&
-      activeBookId
-    ) {
-      setBooks(prev => {
-        let changed = false;
-        const newBooks = prev.map(b => {
-          if (b.id !== activeBookId) return b;
-          const filteredChapters = b.chapters.filter(
-            c =>
-              c.isVolume ||
-              c.content.trim() ||
-              (c.title.trim() &&
-                !c.title.match(/^第\s*[0-9一二三四五六七八九十百千万零两]+\s*章$/) &&
-                c.title !== '新分卷')
-          );
-          const filteredDrafts = (b.drafts || []).filter(
-            d => d.content.trim() || (d.title.trim() && d.title !== '新草稿')
-          );
-          const filteredOutlines = (b.outlines || []).filter(
-            o => o.content.trim() || (o.title.trim() && o.title !== '新大纲')
-          );
-          const filteredCharacters = (b.characters || []).filter(
-            c => c.content.trim() || (c.title.trim() && c.title !== '新角色')
-          );
-          const filteredSettings = (b.settings || []).filter(
-            s => s.content.trim() || (s.title.trim() && s.title !== '新设定')
-          );
-
-          if (
-            filteredChapters.length !== b.chapters.length ||
-            filteredDrafts.length !== (b.drafts || []).length ||
-            filteredOutlines.length !== (b.outlines || []).length ||
-            filteredCharacters.length !== (b.characters || []).length ||
-            filteredSettings.length !== (b.settings || []).length
-          ) {
-            changed = true;
-            return {
-              ...b,
-              chapters: filteredChapters,
-              drafts: filteredDrafts,
-              outlines: filteredOutlines,
-              characters: filteredCharacters,
-              settings: filteredSettings
-            };
-          }
-          return b;
-        });
-
-        return changed ? newBooks : prev;
-      });
-    }
-  }, [
-    activeChapterId,
-    activeDraftId,
-    activeOutlineId,
-    activeSettingId,
-    activeCharacterId,
-    activeBookId
-  ]);
-
-  // Clean completely empty books
-  useEffect(() => {
-    if (!activeBookId) {
-      setBooks(prev => {
-        const filtered = prev.filter(
-          b =>
-            b.chapters.length > 0 ||
-            (b.title && b.title !== '未命名作品') ||
-            (b.drafts && b.drafts.length > 0) ||
-            (b.outlines && b.outlines.length > 0) ||
-            (b.settings && b.settings.length > 0)
-        );
-        return filtered.length === prev.length ? prev : filtered;
-      });
-    }
-  }, [activeBookId]);
+  }, [activeBookId, setBooks]);
 
   const activeBook = books.find(b => b.id === activeBookId);
   const activeChapter = activeBook?.chapters.find(c => c.id === activeChapterId);
@@ -174,7 +73,8 @@ export function useBookManager(settings: AppSettings) {
       updatedAt: now,
       order: Math.max(now, maxOrder + 1)
     };
-    setBooks([newBook, ...books]);
+    createdBook.current = newBook.id;
+    setBooks(prev => [newBook, ...prev]);
     setActiveBookId(newBook.id);
     setBookTab('chapters');
     setBookSession({ time: now, words: 0 });
@@ -292,6 +192,7 @@ export function useBookManager(settings: AppSettings) {
           : b
       )
     );
+    createdDocument.current = { bookId, section: 'chapters', id: newChapter.id, title: newChapter.title };
     setActiveChapterId(newChapter.id);
   };
 
@@ -376,6 +277,7 @@ export function useBookManager(settings: AppSettings) {
           : b
       )
     );
+    createdDocument.current = { bookId, section: 'drafts', id: newDraft.id, title: newDraft.title };
     setActiveDraftId(newDraft.id);
   };
 
@@ -521,6 +423,7 @@ export function useBookManager(settings: AppSettings) {
       )
     );
     if (!isVolume) {
+      createdDocument.current = { bookId, section: type, id: newItem.id, title: newItem.title };
       if (type === 'outlines') setActiveOutlineId(newItem.id);
       else if (type === 'settings') setActiveSettingId(newItem.id);
       else setActiveCharacterId(newItem.id);
@@ -613,101 +516,21 @@ export function useBookManager(settings: AppSettings) {
     );
   };
 
-  const handleExitChapter = () => {
-    if (
-      activeChapter &&
-      (!activeChapter.title.trim() ||
-        activeChapter.title.match(/^第\s*[0-9一二三四五六七八九十百千万零两]+\s*章$/) ||
-        activeChapter.title === '新分卷') &&
-      !activeChapter.content.trim()
-    ) {
-      setBooks(prev =>
-        prev.map(b =>
-          b.id === activeBookId
-            ? { ...b, chapters: b.chapters.filter(c => c.id !== activeChapterId) }
-            : b
-        )
-      );
-    }
-    setActiveChapterId(null);
-  };
-
-  const handleExitDraft = () => {
-    if (
-      activeDraft &&
-      (!activeDraft.title.trim() || activeDraft.title === '新草稿') &&
-      !activeDraft.content.trim()
-    ) {
-      setBooks(prev =>
-        prev.map(b =>
-          b.id === activeBookId
-            ? { ...b, drafts: (b.drafts || []).filter(d => d.id !== activeDraftId) }
-            : b
-        )
-      );
-    }
-    setActiveDraftId(null);
-  };
-
-  const handleExitDocItem = (type: DocItemType) => {
-    const idMap = {
-      outlines: activeOutlineId,
-      settings: activeSettingId,
-      characters: activeCharacterId
-    };
-    const setMap = {
-      outlines: setActiveOutlineId,
-      settings: setActiveSettingId,
-      characters: setActiveCharacterId
-    };
-    const activeId = idMap[type];
-    const defaultTitles = {
-      outlines: ['新大纲', '新大纲卷'],
-      settings: ['新设定', '新设定卷'],
-      characters: ['新角色', '新角色卷']
-    };
-    const item = (activeBook?.[type] || []).find(i => i.id === activeId);
-    if (
-      item &&
-      (!item.title.trim() || defaultTitles[type].includes(item.title)) &&
-      !item.content.trim()
-    ) {
-      setBooks(prev =>
-        prev.map(b =>
-          b.id === activeBookId
-            ? { ...b, [type]: (b[type] || []).filter(i => i.id !== activeId) }
-            : b
-        )
-      );
-    }
-    setMap[type](null);
-  };
-
-  const handleExitOutline = () => handleExitDocItem('outlines');
-  const handleExitSetting = () => handleExitDocItem('settings');
-  const handleExitCharacter = () => handleExitDocItem('characters');
+  const handleExitChapter = () => setActiveChapterId(null);
+  const handleExitDraft = () => setActiveDraftId(null);
+  const handleExitOutline = () => setActiveOutlineId(null);
+  const handleExitSetting = () => setActiveSettingId(null);
+  const handleExitCharacter = () => setActiveCharacterId(null);
 
   const handleExitBook = () => {
-    if (activeBook) {
-      const isCompletelyEmpty =
-        (activeBook.title === '未命名作品' || activeBook.title.trim() === '') &&
-        !activeBook.description.trim() &&
-        activeBook.chapters.length === 0 &&
-        (!activeBook.drafts || activeBook.drafts.length === 0) &&
-        (!activeBook.outlines || activeBook.outlines.length === 0) &&
-        (!activeBook.settings || activeBook.settings.length === 0);
+    if (activeBook && settings.showWritingStats && bookSession) {
+      const currentWords = activeBook.chapters.reduce((sum, c) => sum + c.wordCount, 0);
+      const wordsWritten = currentWords - bookSession.words;
+      const minutesSpent = Math.max(1, Math.round((Date.now() - bookSession.time) / 60000));
 
-      if (isCompletelyEmpty) {
-        setBooks(prev => prev.filter(b => b.id !== activeBookId));
-      } else if (settings.showWritingStats && bookSession) {
-        const currentWords = activeBook.chapters.reduce((sum, c) => sum + c.wordCount, 0);
-        const wordsWritten = currentWords - bookSession.words;
-        const minutesSpent = Math.max(1, Math.round((Date.now() - bookSession.time) / 60000));
-
-        if (wordsWritten > 0) {
-          const speed = Math.round(wordsWritten / minutesSpent);
-          setStatsModal({ words: wordsWritten, minutes: minutesSpent, speed });
-        }
+      if (wordsWritten > 0) {
+        const speed = Math.round(wordsWritten / minutesSpent);
+        setStatsModal({ words: wordsWritten, minutes: minutesSpent, speed });
       }
     }
     setActiveBookId(null);
@@ -720,6 +543,7 @@ export function useBookManager(settings: AppSettings) {
   };
 
   return {
+    booksStatus,
     books,
     setBooks,
     activeBookId,

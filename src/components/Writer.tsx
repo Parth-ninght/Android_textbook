@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { StorageStatusView, useTabReady } from './StorageStatusView';
 import { useLocalStorage } from '../store';
 import { useHardwareBack } from '../hooks/useHardwareBack';
 import {
@@ -26,9 +27,11 @@ export default function WriterTab({
   setIsEditing,
   settings,
   onOpenSettings,
+  onReady,
   isActiveTab = true
 }: WriterProps) {
   const {
+    booksStatus,
     books,
     setBooks,
     activeBookId,
@@ -177,7 +180,7 @@ export default function WriterTab({
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    await importTxtFile(file, activeBook, books, setBooks, updateBook);
+    await importTxtFile(file, activeBook, setBooks, updateBook);
     e.target.value = '';
   };
 
@@ -191,9 +194,13 @@ export default function WriterTab({
   const handleImportZip = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    await importZipBackup(file, books, setBooks);
+    await importZipBackup(file, setBooks);
     e.target.value = '';
   };
+
+  useTabReady(booksStatus, onReady);
+  if (booksStatus === 'loading') return null;
+  if (booksStatus === 'error') return <StorageStatusView status={booksStatus} />;
 
   // 1. Overview / Reader Mode
   if (isOverviewMode && activeBook) {

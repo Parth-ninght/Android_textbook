@@ -10,6 +10,7 @@ interface MarkdownViewerProps {
 }
 
 export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content, onContentChange, className }) => {
+  const lines = content.split('\n');
   const customUrlTransform = (url: string) => {
     if (url.startsWith('data:')) {
       return url;
@@ -30,42 +31,30 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content, onConte
           audio: ({node, ...props}) => (
             <audio controls {...props} className="w-full my-4" />
           ),
-          li: ({ node, children, ...props }: any) => {
-            const checked = props.checked;
-            if (checked !== null && checked !== undefined) {
-              const handleToggle = () => {
-                 if (!onContentChange || !node?.position) return;
-                 // line numbers in position.start.line are 1-based
-                 const lineIndex = node.position.start.line - 1;
-                 const lines = content.split('\n');
-                 const targetLine = lines[lineIndex];
-                 
-                 // Toggle the first occurrence of checkbox on this line
-                 if (targetLine) {
-                   if (checked) {
-                     lines[lineIndex] = targetLine.replace(/\[x\]|\[X\]/, '[ ]');
-                   } else {
-                     lines[lineIndex] = targetLine.replace(/\[ \]/, '[x]');
-                   }
-                   onContentChange(lines.join('\n'));
-                 }
-              };
-
-              return (
-                <li className={`flex items-start gap-3 my-2 list-none ml-0 pl-0 ${checked ? 'text-gray-400' : 'text-gray-800'}`}>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={handleToggle}
-                    readOnly={!onContentChange}
-                    className="mt-1 w-5 h-5 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500 cursor-pointerAccent"
-                    style={{ accentColor: '#eab308', pointerEvents: onContentChange ? 'auto' : 'none' }}
-                  />
-                  <div className={`flex-1 ${checked ? 'line-through opacity-80' : ''}`}>{children}</div>
-                </li>
-              );
+          li: ({ node, children, ...props }) => {
+            const line = node.position?.start.line;
+            if (!onContentChange || !line || !props.className?.includes('task-list-item')) {
+              return <li {...props}>{children}</li>;
             }
-            return <li {...props}>{children}</li>;
+            const original = lines[line - 1];
+            const match = original?.match(/^(\s*(?:>\s*)*(?:[-+*]|\d+[.)])\s+)\[([ xX])\]/);
+            if (!match) return <li {...props}>{children}</li>;
+            const checked = match[2] !== ' ';
+            const toggle = () => {
+              const next = lines.slice();
+              const start = match[1].length;
+              next[line - 1] = original.slice(0, start) + (checked ? '[ ]' : '[x]') + original.slice(start + 3);
+              onContentChange(next.join('\n'));
+            };
+            return (
+              <li className="flex items-start gap-3 my-2 list-none ml-0 pl-0">
+                <input type="checkbox" checked={checked} onChange={toggle} aria-label="切换待办状态"
+                  className="mt-1 w-5 h-5 accent-amber-500 cursor-pointer" />
+                <div className={'flex-1 [&_input:disabled]:hidden ' + (checked ? 'line-through opacity-80' : '')}>
+                  {children}
+                </div>
+              </li>
+            );
           },
           ul: ({ node, className, children, ...props }) => {
             const hasChecklist = className?.includes('contains-task-list');

@@ -1,23 +1,13 @@
 import React, { useState, useCallback, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 
-interface DebouncedTextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'defaultValue'> {
-  defaultValue: string;
-  onChange: (value: string) => void;
-  delay?: number;
-  autoIndent?: boolean;
-}
-
-export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextareaProps>(({ defaultValue, onChange, delay = 500, autoIndent = false, onBlur, ...props }, ref) => {
+function useDebouncedValue(defaultValue: string, onChange: (value: string) => void, delay: number) {
   const [localValue, setLocalValue] = useState(defaultValue);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const internalRef = useRef<HTMLTextAreaElement>(null);
   const latestValueRef = useRef(defaultValue);
   const latestOnChangeRef = useRef(onChange);
   const isPendingRef = useRef(false);
 
   latestOnChangeRef.current = onChange;
-
-  useImperativeHandle(ref, () => internalRef.current!);
 
   const scheduleChange = useCallback((newValue: string) => {
     latestValueRef.current = newValue;
@@ -43,11 +33,38 @@ export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextar
     }
   }, []);
 
-  const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    setLocalValue(newValue);
-    scheduleChange(newValue);
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPending();
+    };
+    window.addEventListener('pagehide', flushPending);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushPending);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      flushPending();
+    };
+  }, [flushPending]);
+
+  const change = useCallback((value: string) => {
+    setLocalValue(value);
+    scheduleChange(value);
   }, [scheduleChange]);
+
+  return { localValue, change, flushPending };
+}
+
+interface DebouncedTextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'defaultValue'> {
+  defaultValue: string;
+  onChange: (value: string) => void;
+  delay?: number;
+  autoIndent?: boolean;
+}
+
+export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextareaProps>(({ defaultValue, onChange, delay = 500, autoIndent = false, onBlur, ...props }, ref) => {
+  const internalRef = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => internalRef.current!);
+  const { localValue, change, flushPending } = useDebouncedValue(defaultValue, onChange, delay);
 
   const handleBlur = useCallback((e: React.FocusEvent<HTMLTextAreaElement>) => {
     flushPending();
@@ -73,8 +90,7 @@ export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextar
          if (content.trim() === '') {
              // Empty checklist item, remove the marker
              const newValue = localValue.substring(0, start - prefix.length) + '\n' + localValue.substring(end);
-             setLocalValue(newValue);
-             scheduleChange(newValue);
+             change(newValue);
 
              setTimeout(() => {
                  target.selectionStart = target.selectionEnd = start - prefix.length + 1;
@@ -83,8 +99,7 @@ export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextar
              // Continue checklist
              const newPrefix = prefix.replace(/\[[xX]\]/, '[ ]');
              const newValue = localValue.substring(0, start) + '\n' + newPrefix + localValue.substring(end);
-             setLocalValue(newValue);
-             scheduleChange(newValue);
+             change(newValue);
 
              setTimeout(() => {
                  target.selectionStart = target.selectionEnd = start + 1 + newPrefix.length;
@@ -97,8 +112,7 @@ export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextar
         e.preventDefault();
         // Insert newline and 4 spaces
         const newValue = localValue.substring(0, start) + '\n    ' + localValue.substring(end);
-        setLocalValue(newValue);
-        scheduleChange(newValue);
+        change(newValue);
 
         // Update cursor position after render
         setTimeout(() => {
@@ -111,20 +125,14 @@ export const DebouncedTextarea = forwardRef<HTMLTextAreaElement, DebouncedTextar
     if (props.onKeyDown) {
       props.onKeyDown(e);
     }
-  }, [autoIndent, localValue, scheduleChange, props]);
-
-  useEffect(() => {
-    return () => {
-      flushPending();
-    };
-  }, [flushPending]);
+  }, [autoIndent, localValue, change, props]);
 
   return (
     <textarea
       ref={internalRef}
       {...props}
       value={localValue}
-      onChange={handleChange}
+      onChange={event => change(event.target.value)}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     />
@@ -138,52 +146,11 @@ interface DebouncedInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEl
 }
 
 export const DebouncedInput: React.FC<DebouncedInputProps> = ({ defaultValue, onChange, delay = 500, onBlur, ...props }) => {
-  const [localValue, setLocalValue] = useState(defaultValue);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const latestValueRef = useRef(defaultValue);
-  const latestOnChangeRef = useRef(onChange);
-  const isPendingRef = useRef(false);
-
-  latestOnChangeRef.current = onChange;
-
-  const flushPending = useCallback(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    if (isPendingRef.current) {
-      isPendingRef.current = false;
-      latestOnChangeRef.current(latestValueRef.current);
-    }
-  }, []);
-
-  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
-    setLocalValue(newValue);
-    latestValueRef.current = newValue;
-    isPendingRef.current = true;
-
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-
-    timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null;
-      isPendingRef.current = false;
-      latestOnChangeRef.current(newValue);
-    }, delay);
-  }, [delay]);
-
+  const { localValue, change, flushPending } = useDebouncedValue(defaultValue, onChange, delay);
   const handleBlur = useCallback((e: React.FocusEvent<HTMLInputElement>) => {
     flushPending();
     onBlur?.(e);
   }, [flushPending, onBlur]);
 
-  useEffect(() => {
-    return () => {
-      flushPending();
-    };
-  }, [flushPending]);
-
-  return <input {...props} value={localValue} onChange={handleChange} onBlur={handleBlur} />;
+  return <input {...props} value={localValue} onChange={event => change(event.target.value)} onBlur={handleBlur} />;
 };

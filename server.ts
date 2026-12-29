@@ -1,112 +1,50 @@
 import express from "express";
 import path from "path";
-import { createServer as createViteServer } from "vite";
-import { createClient } from "webdav";
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
 
   app.use(express.json({ limit: '50mb' }));
 
-  // API routes
-  app.post("/api/webdav/upload", async (req, res) => {
+  // Forward only the operations used by WriterSync. Binary ZIP data crosses
+  // the JSON bridge as base64, just as it does on Android.
+  app.post("/api/webdav", async (req, res) => {
     try {
-      const { url, username, password, files } = req.body;
-      const cleanUrl = url.replace(/\/+$/, '');
-      const client = createClient(cleanUrl, { username, password });
-      
-      const exists = await client.exists("/WriterSync");
-      if (!exists) {
-        await client.createDirectory("/WriterSync");
+      const { url, method, authorization, content, etag, create, ifNoneMatch } = req.body;
+      if (!["PROPFIND", "MKCOL", "GET", "PUT"].includes(method) ||
+          (method === "PUT" && !url.endsWith(".zip"))) {
+        res.sendStatus(400);
+        return;
       }
-      
-      for (const file of files) {
-        const { remotePath, content, isBase64 } = file;
-        
-        // Ensure subdirectories exist
-        const dirs = remotePath.split('/').slice(0, -1);
-        let currentPath = "/WriterSync";
-        for (const dir of dirs) {
-          if (!dir) continue;
-          currentPath += `/${dir}`;
-          const dirExists = await client.exists(currentPath);
-          if (!dirExists) {
-            await client.createDirectory(currentPath);
-          }
-        }
-        
-        let putContent: any = content;
-        if (isBase64) {
-           putContent = Buffer.from(content, 'base64');
-        }
-        
-        await client.putFileContents(`/WriterSync/${remotePath}`, putContent);
+      const headers = new Headers({ Authorization: authorization, "Cache-Control": "no-cache" });
+      if (method === "PROPFIND") headers.set("Depth", "0");
+      if (method === "GET" && ifNoneMatch) headers.set("If-None-Match", ifNoneMatch);
+      if (method === "PUT") {
+        headers.set("Content-Type", "application/zip");
+        if (create) headers.set("If-None-Match", "*");
+        if (etag) headers.set("If-Match", etag);
       }
-      
-      res.json({ success: true });
-    } catch (e: any) {
-      console.error(e);
-      let msg = e.message || "Upload failed";
-      if (msg.includes("401")) msg = "401认证失败：账号或密码错误。请注意必须使用坚果云的【第三方应用密码】，而非登录密码。";
-      res.status(500).json({ error: msg });
+      const response = await fetch(url, {
+        method, headers, redirect: "manual", signal: AbortSignal.timeout(120_000),
+        body: method === "PUT" ? Buffer.from(content, "base64") : undefined,
+      });
+      let data: string | undefined;
+      if (method === "GET" && response.status === 200) {
+        data = url.endsWith(".zip")
+          ? Buffer.from(await response.arrayBuffer()).toString("base64")
+          : await response.text();
+      } else {
+        await response.body?.cancel();
+      }
+      res.json({ status: response.status, etag: response.headers.get("etag"), content: data });
+    } catch {
+      res.status(502).json({ error: "无法连接 WebDAV，请检查地址或网络" });
     }
   });
-
-  app.post("/api/webdav/download", async (req, res) => {
-    try {
-      const { url, username, password, remotePaths } = req.body;
-      const cleanUrl = url.replace(/\/+$/, '');
-      const client = createClient(cleanUrl, { username, password });
-      
-      const results: Record<string, any> = {};
-      
-      for (const remotePath of remotePaths) {
-        const exists = await client.exists(`/WriterSync/${remotePath}`);
-        if (exists) {
-          if (remotePath.endsWith('.zip')) {
-            const buffer = await client.getFileContents(`/WriterSync/${remotePath}`, { format: "binary" }) as ArrayBuffer;
-            results[remotePath] = Buffer.from(buffer).toString('base64');
-          } else {
-            const content = await client.getFileContents(`/WriterSync/${remotePath}`, { format: "text" });
-            results[remotePath] = content;
-          }
-        } else {
-          results[remotePath] = null;
-        }
-      }
-      
-      res.json({ success: true, results });
-    } catch (e: any) {
-      console.error(e);
-      let msg = e.message || "Download failed";
-      if (msg.includes("401")) msg = "401认证失败：账号或密码错误。请注意必须使用坚果云的【第三方应用密码】，而非登录密码。";
-      res.status(500).json({ error: msg });
-    }
-  });
-
-  app.post("/api/webdav/list", async (req, res) => {
-     try {
-        const { url, username, password, remotePath } = req.body;
-        const cleanUrl = url.replace(/\/+$/, '');
-        const client = createClient(cleanUrl, { username, password });
-        const exists = await client.exists(`/WriterSync/${remotePath}`);
-        if (exists) {
-           const items = await client.getDirectoryContents(`/WriterSync/${remotePath}`);
-           res.json({ success: true, items });
-        } else {
-           res.json({ success: true, items: [] });
-        }
-     } catch (e: any) {
-        console.error(e);
-        let msg = e.message || "List failed";
-        if (msg.includes("401")) msg = "401认证失败：账号或密码错误。请注意必须使用坚果云的【第三方应用密码】，而非登录密码。";
-        res.status(500).json({ error: msg });
-     }
-  });
-
   // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" && !process.argv.includes("--production")) {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",

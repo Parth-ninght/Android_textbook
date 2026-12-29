@@ -18,21 +18,8 @@ export default defineConfig(({mode}) => {
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
+      // Disable file watching to prevent flickering during edits.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
-    build: {
-      chunkSizeWarningLimit: 1000,
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            vendor: ['react', 'react-dom'],
-            dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
-            markdown: ['react-markdown', 'remark-gfm'],
-            ui: ['lucide-react', 'clsx', 'tailwind-merge', 'date-fns', 'uuid'],
-          }
-        }
-      }
-    }
   };
 });

@@ -1,23 +1,15 @@
-import JSZip from 'jszip';
-import { Note, Folder, Diary, Book } from '../types';
-import { format } from 'date-fns';
+import type { Book } from '../types';
+import { bookText, buildBackup, safeName, type BackupData } from './backup';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
-export const exportToZip = async (data: {
-  notes?: Note[],
-  noteFolders?: Folder[],
-  diaries?: Diary[],
-  diaryFolders?: Folder[],
-  books?: Book[]
-}) => {
-
+export const exportToZip = async (data: BackupData) => {
   // 1. Generate text fallback immediately
   let allText = '';
   try {
     if (data.notes) data.notes.forEach(n => allText += `记事：${n.title || '无标题'}\n${n.content}\n\n`);
-    if (data.diaries) data.diaries.forEach(d => allText += `日记：${format(new Date(d.date), 'yyyy-MM-dd')}\n${d.content}\n\n`);
+    if (data.diaries) data.diaries.forEach(d => allText += `日记：${d.date}\n${d.content}\n\n`);
     if (data.books) data.books.forEach(b => {
         allText += `==== 作品 ${b.title || '未命名'} ====\n\n`;
         if (b.chapters) b.chapters.forEach(c => allText += `${c.title}\n\n${c.content}\n\n`);
@@ -53,14 +45,14 @@ export const exportToZip = async (data: {
   title.style.fontSize = '18px';
   title.style.color = '#1f2937';
   title.style.fontWeight = '700';
-  title.textContent = '数据处理中...';
+  title.textContent = '正在准备备份…';
 
   const desc = document.createElement('p');
   desc.style.margin = '0 0 20px 0';
   desc.style.fontSize = '14px';
   desc.style.color = '#4b5563';
   desc.style.lineHeight = '1.5';
-  desc.textContent = '正在为您提取打字数据，请稍候。';
+  desc.textContent = '正在整理内容，请稍候。';
 
   const btnContainer = document.createElement('div');
   btnContainer.style.display = 'flex';
@@ -92,7 +84,7 @@ export const exportToZip = async (data: {
   const createCopyFallback = () => {
       if (!allText.trim()) return;
       const copyBtn = document.createElement('button');
-      copyBtn.textContent = '安全提取并直接复制纯文本';
+      copyBtn.textContent = '复制正文（不含完整备份数据）';
       copyBtn.style.display = 'block';
       copyBtn.style.backgroundColor = '#fffbeb';
       copyBtn.style.color = '#b45309';
@@ -113,11 +105,11 @@ export const exportToZip = async (data: {
             textArea.focus();
             textArea.select();
             try {
-                document.execCommand('copy');
-                alert('暴力提权复制成功，快去备忘录/微信粘贴吧！');
+                if (!document.execCommand('copy')) throw new Error('Copy failed');
+                alert('文字内容已复制到剪贴板。');
                 cleanup();
             } catch (err) {
-                alert('系统级拦截！您的安全环境过严，连系统剪贴板都被拦截。');
+                alert('复制失败，请检查剪贴板权限。');
             }
             document.body.removeChild(textArea);
          };
@@ -174,12 +166,12 @@ export const exportToZip = async (data: {
           // If we are strictly stuck in an AI Studio iframe, offer new tab breakout
           // But DO NOT do this for Native WebViews (HBuilderX), because window.open just opens another WebView and still fails.
           if (isIframe && !isNativeWebView) {
-              title.textContent = '检测到沙盒限制 ⚠️';
+              title.textContent = '在新标签页中导出';
               title.style.color = '#d97706';
-              desc.textContent = '当前应用运行在内嵌预览框中，系统底层严格拦截了文件下载与分享功能。请点击下方按钮，在新独立网页中全屏打开以彻底解除限制！';
+              desc.textContent = '当前页面可能不支持下载。请在新标签页打开应用后重新导出。';
 
               const openBtn = document.createElement('button');
-              openBtn.textContent = '🚀 在新标签页打开本应用 (解锁下载)';
+              openBtn.textContent = '在新标签页打开';
               openBtn.style.display = 'block';
               openBtn.style.backgroundColor = '#2563eb';
               openBtn.style.color = 'white';
@@ -200,146 +192,7 @@ export const exportToZip = async (data: {
               return; // Stop here, no need to waste resources generating ZIP
           }
 
-          // Otherwise, proceed to generate the ZIP for standalone/WebView mode
-          const zip = new JSZip();
-
-          let rootName = `Export_${format(new Date(), 'yyyyMMdd_HHmmss')}`;
-          
-          const isOnlyBooks = data.books && data.books.length > 0 && !data.notes && !data.diaries;
-          const isOnlyNotes = data.notes && data.notes.length > 0 && !data.books && !data.diaries;
-          const isOnlyDiaries = data.diaries && data.diaries.length > 0 && !data.books && !data.notes;
-
-          if (isOnlyBooks && data.books!.length === 1) {
-              rootName = data.books![0].title || '未命名作品';
-          } else if (isOnlyNotes) {
-              const uniqueFolderIds = Array.from(new Set(data.notes!.map(n => n.folderId).filter(Boolean)));
-              if (uniqueFolderIds.length === 1 && (!data.notes!.some(n => !n.folderId))) {
-                  const f = data.noteFolders?.find(f => f.id === uniqueFolderIds[0]);
-                  if (f) rootName = f.name || '未命名分组';
-              }
-          } else if (isOnlyDiaries) {
-              const uniqueFolderIds = Array.from(new Set(data.diaries!.map(d => d.folderId).filter(Boolean)));
-              if (uniqueFolderIds.length === 1 && (!data.diaries!.some(d => !d.folderId))) {
-                  const f = data.diaryFolders?.find(f => f.id === uniqueFolderIds[0]);
-                  if (f) rootName = f.name || '未命名分组';
-              }
-          }
-
-          const root = zip; // Put everything at root of ZIP to prevent deep nesting and fix backup.json path
-
-          // Add raw JSON backup for easy importing to another device
-          root.file('backup.json', JSON.stringify({
-             app: '随手记',
-             timestamp: Date.now(),
-             data: data
-          }, null, 2));
-
-          if (data.notes && data.notes.length > 0) {
-              const uniqueFolderIds = Array.from(new Set(data.notes.map(n => n.folderId).filter(Boolean)));
-              const hasMultipleGroups = uniqueFolderIds.length > 1 || (uniqueFolderIds.length > 0 && data.notes.some(n => !n.folderId)) || !isOnlyNotes;
-              const notesFolder = hasMultipleGroups ? root.folder('记事') : root;
-
-              data.notes.forEach(note => {
-                if (!note.content || note.content.trim().length === 0) return;
-                let targetFolder = notesFolder;
-                if (note.folderId && data.noteFolders) {
-                  const f = data.noteFolders.find(f => f.id === note.folderId);
-                  if (f) targetFolder = hasMultipleGroups ? notesFolder?.folder(f.name) || notesFolder : notesFolder;
-                }
-                targetFolder?.file(`${note.title || '无标题'}.txt`, note.content || '');
-              });
-          }
-
-          if (data.diaries && data.diaries.length > 0) {
-              const uniqueFolderIds = Array.from(new Set(data.diaries.map(d => d.folderId).filter(Boolean)));
-              const hasMultipleGroups = uniqueFolderIds.length > 1 || (uniqueFolderIds.length > 0 && data.diaries.some(d => !d.folderId)) || !isOnlyDiaries;
-              const diariesFolder = hasMultipleGroups ? root.folder('日记') : root;
-
-              data.diaries.forEach(diary => {
-                if (!diary.content || diary.content.trim().length === 0) return;
-                let targetFolder = diariesFolder;
-                if (diary.folderId && data.diaryFolders) {
-                  const f = data.diaryFolders.find(f => f.id === diary.folderId);
-                  if (f) targetFolder = hasMultipleGroups ? diariesFolder?.folder(f.name) || diariesFolder : diariesFolder;
-                }
-                const dateStr = format(new Date(diary.date), 'yyyy-MM-dd');
-                targetFolder?.file(`${dateStr}.txt`, diary.content || '');
-              });
-          }
-
-          if (data.books && data.books.length > 0) {
-              const booksFolder = data.books.length > 1 ? root.folder('作品') : root;
-              data.books.forEach(book => {
-                  const bookFolder = data.books.length > 1 ? booksFolder?.folder(book.title || '未命名作品') : booksFolder;
-                  if (!bookFolder) return;
-
-                  if (book.outlines && book.outlines.length > 0) {
-                    const outlineFolder = bookFolder.folder('大纲');
-                    let currentOutVol = outlineFolder;
-                    book.outlines.forEach(o => {
-                        if (o.isVolume) {
-                            currentOutVol = outlineFolder?.folder(o.title || '无标题分组') || outlineFolder;
-                            return;
-                        }
-                        if (o.content && o.content.trim().length > 0) {
-                            currentOutVol?.file(`${o.title || '无标题'}.txt`, `${o.title}\n\n${o.content}`);
-                        }
-                    });
-                  }
-
-                  if (book.settings && book.settings.length > 0) {
-                    const settingFolder = bookFolder.folder('设定');
-                    let currentSetVol = settingFolder;
-                    book.settings.forEach(s => {
-                        if (s.isVolume) {
-                            currentSetVol = settingFolder?.folder(s.title || '无标题分组') || settingFolder;
-                            return;
-                        }
-                        if (s.content && s.content.trim().length > 0) {
-                            currentSetVol?.file(`${s.title || '无标题'}.txt`, `${s.title}\n\n${s.content}`);
-                        }
-                    });
-                  }
-                  
-                  if (book.characters && book.characters.length > 0) {
-                    const characterFolder = bookFolder.folder('角色');
-                    let currentCharVol = characterFolder;
-                    book.characters.forEach(c => {
-                        if (c.isVolume) {
-                            currentCharVol = characterFolder?.folder(c.title || '无标题分组') || characterFolder;
-                            return;
-                        }
-                        if (c.content && c.content.trim().length > 0) {
-                            currentCharVol?.file(`${c.title || '无标题'}.txt`, `${c.title}\n\n${c.content}`);
-                        }
-                    });
-                  }
-
-                  if (book.chapters && book.chapters.length > 0) {
-                      const contentFolder = bookFolder.folder('正文');
-                      let combinedContent = '';
-                      let currentVolumeFolder = contentFolder;
-                      
-                      book.chapters.forEach((c, index) => {
-                          if (c.isVolume) {
-                              combinedContent += `\n==== ${c.title} ====\n\n\n`;
-                              currentVolumeFolder = contentFolder?.folder(c.title || '无标题分卷') || contentFolder;
-                          } else {
-                              const chapterContent = c.content || '';
-                              const chapterText = `${c.title}\n\n${chapterContent}`;
-                              
-                              // Avoid generating 0kb blank txt files by skipping purely empty chapters from individual file export
-                              if (chapterContent.trim().length > 0) {
-                                  currentVolumeFolder?.file(`${c.title || `第${index + 1}章`}.txt`, chapterText);
-                              }
-                              
-                              combinedContent += chapterText + '\n\n\n\n';
-                          }
-                      });
-                      bookFolder?.file(`全本_${book.title || '未命名作品'}.txt`, combinedContent.trim());
-                  }
-              });
-          }
+          const { zip, rootName } = await buildBackup(data);
 
           // ===== CAPACITOR NATIVE EXPORT =====
           if (Capacitor.isNativePlatform()) {
@@ -353,7 +206,7 @@ export const exportToZip = async (data: {
                   directory: Directory.Documents
                 });
 
-                title.textContent = '原生提取就绪 ✨';
+                title.textContent = '备份已生成';
                 title.style.color = '#059669';
                 desc.textContent = '请点击下方按钮，发送到微信或保存至系统文件。';
                 
@@ -398,7 +251,7 @@ export const exportToZip = async (data: {
           const objectUrl = window.URL.createObjectURL(content);
           objectUrls.push(objectUrl);
 
-          title.textContent = '提取就绪 ✨';
+          title.textContent = '备份已生成';
           title.style.color = '#059669';
           
           let hasShareBtn = false;
@@ -416,7 +269,7 @@ export const exportToZip = async (data: {
                  desc.textContent = '压缩包已生成！如果您的系统拦截了下载，您可以尝试点击下方按钮通过原生分享将其发送到微信或保存至本地。';
                  
                  const shareBtn = document.createElement('button');
-                 shareBtn.textContent = '尝试一键分享/保存 (原生能力)';
+                 shareBtn.textContent = '保存或分享';
                  shareBtn.style.display = 'block';
                  shareBtn.style.backgroundColor = '#059669';
                  shareBtn.style.color = 'white';
@@ -444,16 +297,16 @@ export const exportToZip = async (data: {
 
           if (!hasShareBtn) {
              if (isNativeWebView) {
-                 desc.textContent = '已在手机原生 APP 环境内构建压缩包。受限于底层拦截，如果点击下方 ZIP 按钮没反应或失败，请直接使用最下方的【纯文本备份】功能脱困！';
+                 desc.textContent = '压缩包已生成。如果无法下载，可以单独复制正文。';
              } else {
-                 desc.textContent = '压缩包已生成！沙盒限制已彻底解除，您可以放心点击下方按钮将 ZIP 文件下载保存到您的设备中了。';
+                 desc.textContent = '压缩包已生成，请下载并妥善保存。';
              }
           }
 
           const a = document.createElement('a');
           a.href = objectUrl;
           a.download = fileName;
-          a.textContent = '触发系统底层下载 ZIP';
+          a.textContent = '下载 ZIP 备份';
           a.style.display = 'block';
           a.style.backgroundColor = '#4f46e5';
           a.style.color = 'white';
@@ -467,9 +320,9 @@ export const exportToZip = async (data: {
           createCopyFallback();
           createCloseBtn();
       } catch (e) {
-          title.textContent = '构建文件受阻或被拦截';
+          title.textContent = '备份生成失败';
           title.style.color = '#dc2626';
-          desc.textContent = '您的 APP/手机 WebView 环境极为严格，屏蔽了底层的 ZIP 文件处理！这是第三方打包常常面临的情况，目前绝对安全的方案是点按复制纯文本导出。';
+          desc.textContent = '请检查可用空间，或分批导出。你也可以先复制正文。';
           
           createCopyFallback();
           createCloseBtn();
@@ -477,25 +330,11 @@ export const exportToZip = async (data: {
   }, 50);
 };
 
-export const exportBookToTxt = async (book: Book) => {
-  let combinedContent = '';
-  if (book.chapters && book.chapters.length > 0) {
-      book.chapters.forEach((c) => {
-          if (c.isVolume) {
-              combinedContent += `\n==== ${c.title} ====\n\n\n`;
-          } else {
-              const chapterContent = c.content || '';
-              const chapterText = `${c.title}\n\n${chapterContent}`;
-              combinedContent += chapterText + '\n\n\n\n';
-          }
-      });
-  }
-  
-  await exportToTxt(`全本_${book.title || '未命名作品'}`, combinedContent.trim());
-};
+export const exportBookToTxt = (book: Book) =>
+  exportToTxt('全本_' + (book.title || '未命名作品'), bookText(book));
 
 export const exportToTxt = async (titleStr: string, contentStr: string) => {
-  const fileName = `${titleStr}.txt`;
+  const fileName = safeName(titleStr) + '.txt';
   const fileContent = `${titleStr}\n\n${contentStr}`;
 
   if (Capacitor.isNativePlatform()) {

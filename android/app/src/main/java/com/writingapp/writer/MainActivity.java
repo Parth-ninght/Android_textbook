@@ -1,5 +1,12 @@
 package com.writingapp.writer;
 
 import com.getcapacitor.BridgeActivity;
+import android.os.Bundle;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle state) {
+        registerPlugin(WriterDavPlugin.class);
+        super.onCreate(state);
+    }
+}

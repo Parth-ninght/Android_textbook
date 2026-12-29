@@ -1,8 +1,9 @@
 import React from 'react';
 import { Book, Chapter } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
-import JSZip from 'jszip';
 import { exportToZip } from '../../lib/export';
+import { addMissingVolumes } from '../../lib/books';
+import { validate } from '../../lib/sync/model';
 import { formatIndentContent } from './utils';
 
 export async function importSingleChapterFile(
@@ -42,7 +43,6 @@ export async function importSingleChapterFile(
 export async function importTxtFile(
   file: File,
   activeBook: Book | undefined,
-  books: Book[],
   setBooks: React.Dispatch<React.SetStateAction<Book[]>>,
   updateBook: (bookId: string, updates: Partial<Book>) => void
 ): Promise<void> {
@@ -167,7 +167,7 @@ export async function importTxtFile(
         updatedAt: now,
         order: now
       };
-      setBooks([newBook, ...books]);
+      setBooks(current => [...addMissingVolumes([newBook]), ...current]);
       alert(`成功导入TXT为新作品：${title}，共 ${importedChapters.length} 章。`);
     }
   } catch (err) {
@@ -178,11 +178,11 @@ export async function importTxtFile(
 
 export async function importZipBackup(
   file: File,
-  books: Book[],
   setBooks: React.Dispatch<React.SetStateAction<Book[]>>
 ): Promise<void> {
   try {
-    const zip = await JSZip.loadAsync(file);
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(file, { checkCRC32: true });
     let importedCount = 0;
     const backupFile = zip.file('backup.json');
     if (backupFile) {
@@ -190,12 +190,13 @@ export async function importZipBackup(
       const backup = JSON.parse(content);
       if (backup.data && backup.data.books) {
         const now = Date.now();
-        const importedBooks = backup.data.books.map((b: any, idx: number) => ({
+        validate({ kind: 'books', books: backup.data.books });
+        const importedBooks = backup.data.books.map((b: Book, idx: number) => ({
           ...b,
           id: uuidv4(),
           order: b.order || (now - idx * 1000)
         }));
-        setBooks([...importedBooks, ...books]);
+        setBooks(current => [...addMissingVolumes(importedBooks), ...current]);
         importedCount = importedBooks.length;
       }
     }

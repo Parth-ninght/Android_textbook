@@ -1,132 +1,96 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { AppSettings } from '../types';
 
-export async function checkWebDavExists(url: string, username: string, password: string, remotePath: string): Promise<boolean> {
-  const isNative = Capacitor.isNativePlatform();
-  const fullUrl = `${url.replace(/\/+$/, '')}/${remotePath.replace(/^\/+/, '')}`;
-  
-  if (isNative) {
-    try {
-      const res = await CapacitorHttp.request({
-        method: 'GET',
-        url: fullUrl,
-        headers: {
-          'Authorization': 'Basic ' + btoa(`${username}:${password}`)
-        }
-      });
-      if (res.status === 401) return false;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  } else {
-    const res = await fetch('/api/webdav/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, username, password, remotePath })
-    });
-    const data = await res.json();
-    if (res.status === 401 || (data.error && data.error.includes("401"))) throw new Error("401认证失败：账号或密码错误。");
-    if (!res.ok) throw new Error(data.error || "WebDAV Request Failed");
-    return true;
+type Request = {
+  method: 'GET' | 'PUT' | 'PROPFIND' | 'MKCOL';
+  url: string;
+  authorization: string;
+  content?: string;
+  etag?: string;
+  ifNoneMatch?: string;
+  create?: boolean;
+};
+type Result = { status: number; content?: string; etag?: string };
+export type RemoteFile = { content: string; etag?: string };
+export type CachedFile = { unchanged: true; etag: string };
+
+// Only strong validators can also protect a later PUT with If-Match.
+export function strongTag(value?: string) {
+  return typeof value === 'string' && /^"[^"\r\n]*"$/.test(value) ? value : undefined;
+}
+const native = registerPlugin<{ request(options: Request): Promise<Result> }>('WriterDav');
+
+async function send(options: Request): Promise<Result> {
+  if (Capacitor.isNativePlatform()) return native.request(options);
+  const response = await fetch('/api/webdav', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options),
+  });
+  if (response.status === 413) throw new Error('压缩包超过网页端传输大小限制');
+  if (!response.ok) throw new Error('WebDAV 代理请求失败，请检查网络或服务器');
+  return response.json();
+}
+
+function fail(status: number): never {
+  switch (status) {
+    case 401: throw new Error('认证失败，请检查账号和坚果云第三方应用密码');
+    case 403: throw new Error('没有访问权限，请检查坚果云授权目录');
+    case 409: case 412: throw new Error('云端内容已变化，请重新同步');
+    case 429: throw new Error('请求过于频繁，请稍后重试');
+    case 507: throw new Error('坚果云空间不足');
+    default: throw new Error('WebDAV 请求失败，HTTP ' + status);
   }
 }
 
-export async function uploadToWebDav(url: string, username: string, password: string, files: { remotePath: string, content: string }[]): Promise<void> {
-  const isNative = Capacitor.isNativePlatform();
-  const cleanUrl = url.replace(/\/+$/, '');
+export function createDav(settings: AppSettings, request = send) {
+  const url = settings.webdavUrl?.trim().replace(/\/+$/, '');
+  const user = settings.webdavUser?.trim();
+  if (!url || !user || !settings.webdavPassword) throw new Error('请填写 WebDAV 地址、账号和应用密码');
+  if (!/^https?:\/\//i.test(url) || /[?#]/.test(url)) throw new Error('请检查 WebDAV 地址');
+  const authorization = 'Basic ' + btoa(String.fromCharCode(...new TextEncoder().encode(user + ':' + settings.webdavPassword)));
+  const root = url + '/WriterSync/';
+  const call = (method: Request['method'], target: string, extra = {}) =>
+    request({ method, url: target, authorization, ...extra });
+  let ready = false;
 
-  if (isNative) {
-    // Try to create WriterSync folder (MKCOL)
-    try {
-      await CapacitorHttp.request({
-        method: 'MKCOL',
-        url: `${cleanUrl}/WriterSync`,
-        headers: { 'Authorization': 'Basic ' + btoa(`${username}:${password}`) }
-      });
-    } catch (e) {}
-
-    for (const file of files) {
-      const fileUrl = `${cleanUrl}/WriterSync/${file.remotePath}`;
-      try {
-         const putRes = await CapacitorHttp.request({
-            method: 'PUT',
-            url: fileUrl,
-            headers: { 
-               'Authorization': 'Basic ' + btoa(`${username}:${password}`),
-               'Content-Type': 'application/json'
-            },
-            data: file.content
-         });
-         
-         if (putRes.status === 401) throw new Error("401认证失败：账号或密码错误。");
-         if (putRes.status === 409) throw new Error("HTTP 409: 父文件夹创建失败，请在坚果云手动创建 WriterSync 文件夹。");
-         if (putRes.status >= 400) throw new Error(`上传失败: HTTP ${putRes.status}`);
-      } catch (e: any) {
-         if (e.message && e.message.includes('401')) throw new Error("401认证失败：账号或密码错误。");
-         throw e;
+  return {
+    account: JSON.stringify([url, user]),
+    async test() {
+      const { status } = await call('PROPFIND', url + '/');
+      if (status !== 207) fail(status);
+    },
+    async read(name: string, cachedTag?: string): Promise<RemoteFile | CachedFile | null> {
+      const ifNoneMatch = strongTag(cachedTag);
+      const { status, content, etag } = await call('GET', root + name, { ifNoneMatch });
+      if (status === 304 && ifNoneMatch && (!etag || etag === ifNoneMatch)) {
+        ready = true;
+        return { unchanged: true, etag: ifNoneMatch };
       }
-    }
-  } else {
-    // Web Proxy mode
-    const res = await fetch('/api/webdav/upload', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: cleanUrl, username, password, files })
-    });
-    const data = await res.json();
-    if (res.status === 401 || (data.error && data.error.includes("401"))) throw new Error("401认证失败：账号或密码错误。请注意必须使用坚果云的【第三方应用密码】。");
-    if (!res.ok) throw new Error(data.error || "Upload failed");
-  }
+      if (status === 404) return null;
+      if (status !== 200) fail(status);
+      if (!content) throw new Error(name + ' 内容为空，已停止同步');
+      ready = true;
+      return { content, etag };
+    },
+    async write(name: string, content: string, previous: RemoteFile | CachedFile | null) {
+      if (!ready) {
+        const { status } = await call('MKCOL', root);
+        if (![201, 405].includes(status)) fail(status);
+        ready = true;
+      }
+      // Weak ETags cannot be used for If-Match. Recheck the bytes on servers
+      // that don't provide a strong ETag before replacing an existing file.
+      const etag = strongTag(previous?.etag);
+      if (previous && !etag) {
+        const current = await this.read(name);
+        if (!current || !('content' in current) || !('content' in previous) || current.content !== previous.content) fail(412);
+      }
+      const result = await call('PUT', root + name, { content, create: !previous, etag });
+      if (![200, 201, 204].includes(result.status)) fail(result.status);
+      return strongTag(result.etag);
+    },
+  };
 }
 
-export async function downloadFromWebDav(url: string, username: string, password: string, remotePaths: string[]): Promise<Record<string, string | null>> {
-  const isNative = Capacitor.isNativePlatform();
-  const cleanUrl = url.replace(/\/+$/, '');
-  const results: Record<string, string | null> = {};
-
-  if (isNative) {
-    for (const path of remotePaths) {
-       try {
-         const fileUrl = `${cleanUrl}/WriterSync/${path}`;
-         
-         const res = await CapacitorHttp.request({
-            method: 'GET',
-            url: fileUrl,
-            headers: { 'Authorization': 'Basic ' + btoa(`${username}:${password}`) },
-            responseType: 'text'
-         });
-         
-         if (res.status === 404) {
-            results[path] = null;
-            continue;
-         }
-         if (res.status === 401) throw new Error("401");
-         if (res.status >= 400) {
-            results[path] = null;
-            continue;
-         }
-         
-         // CapacitorHttp might parse JSON into an object automatically if Content-Type is json
-         if (typeof res.data === 'object') {
-             results[path] = JSON.stringify(res.data);
-         } else {
-             results[path] = String(res.data || '');
-         }
-       } catch (e: any) {
-         if (e.message && (e.message.includes('401') || e.message === '401')) throw new Error("401认证失败：账号或密码错误。");
-         results[path] = null;
-       }
-    }
-    return results;
-  } else {
-    const res = await fetch('/api/webdav/download', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: cleanUrl, username, password, remotePaths })
-    });
-    const data = await res.json();
-    if (res.status === 401 || (data.error && data.error.includes("401"))) throw new Error("401认证失败：账号或密码错误。请注意必须使用坚果云的【第三方应用密码】。");
-    if (!res.ok) throw new Error(data.error || "Download failed");
-    return data.results;
-  }
-}
+export type Dav = ReturnType<typeof createDav>;
