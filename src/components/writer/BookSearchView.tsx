@@ -73,10 +73,11 @@ export function BookSearchView({
   }
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#f4f2e9] flex flex-col">
+    <div className="absolute inset-0 z-50 bg-paper flex flex-col search-page">
+      <h1 className="font-serif font-bold text-xl truncate px-4 pt-5">全书搜索 · {activeBook.title}</h1>
       {/* Search Header */}
       <div className="p-4 flex items-center gap-3">
-        <div className="flex-1 relative bg-white rounded-full flex items-center px-3 py-2 shadow-sm">
+        <div className="search-field">
           <Search size={18} className="text-gray-400" />
           <input
             autoFocus
@@ -88,7 +89,7 @@ export function BookSearchView({
           />
           {searchQuery && (
             <button
-              onClick={() => setSearchQuery('')}
+              aria-label="清空搜索" onClick={() => setSearchQuery('')}
               className="text-gray-400 p-1 hover:text-gray-600"
             >
               <X size={16} />
@@ -107,34 +108,22 @@ export function BookSearchView({
       </div>
 
       {/* Sort Tabs */}
-      <div className="px-4 flex gap-2 mb-2">
+      <div className="book-tabs mx-4">
         <button
           onClick={() => setSearchSortMode('comprehensive')}
-          className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-            searchSortMode === 'comprehensive'
-              ? 'bg-[#e8e2d2] text-yellow-700 font-medium'
-              : 'text-gray-500 hover:bg-[#ebe9df]'
-          }`}
+          aria-pressed={searchSortMode === 'comprehensive'}
         >
           综合
         </button>
         <button
           onClick={() => setSearchSortMode('most_mentioned')}
-          className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-            searchSortMode === 'most_mentioned'
-              ? 'bg-[#e8e2d2] text-yellow-700 font-medium'
-              : 'text-gray-500 hover:bg-[#ebe9df]'
-          }`}
+          aria-pressed={searchSortMode === 'most_mentioned'}
         >
           提到最多
         </button>
         <button
           onClick={() => setSearchSortMode('chapter_order')}
-          className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-            searchSortMode === 'chapter_order'
-              ? 'bg-[#e8e2d2] text-yellow-700 font-medium'
-              : 'text-gray-500 hover:bg-[#ebe9df]'
-          }`}
+          aria-pressed={searchSortMode === 'chapter_order'}
         >
           按章节顺序
         </button>
@@ -149,15 +138,15 @@ export function BookSearchView({
         ) : (
           searchResults.map(result => (
             <div key={result.chapter.id} className="space-y-2">
-              <div className="text-xs text-gray-500 mb-2">{result.chapter.title}</div>
+              <div className="text-sm font-semibold text-gray-700 mb-2 break-words">{result.chapter.title}</div>
               {result.snippets.map((snippet, i) => (
-                <div
+                <button
                   key={i}
                   onClick={() => onSelectChapter(result.chapter.id)}
-                  className="bg-[#ebe9df] p-3 rounded-lg text-sm text-gray-700 leading-relaxed cursor-pointer active:scale-[0.98] transition-transform"
+                  className="block w-full text-left bg-surface border p-4 rounded-xl text-[15px] text-gray-700 leading-7 break-words hover:border-brand-300"
                 >
                   {highlightText(snippet, searchQuery)}
-                </div>
+                </button>
               ))}
             </div>
           ))

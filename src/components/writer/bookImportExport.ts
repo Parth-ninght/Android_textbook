@@ -5,13 +5,14 @@ import { exportToZip } from '../../lib/export';
 import { addMissingVolumes } from '../../lib/books';
 import { validate } from '../../lib/sync/model';
 import { formatIndentContent } from './utils';
+import { parseBookText, SINGLE_FILE_LIMIT } from '../../lib/bookText';
 
 export async function importSingleChapterFile(
   file: File,
   activeBook: Book,
   updateBook: (bookId: string, updates: Partial<Book>) => void
 ): Promise<void> {
-  if (file.size > 2 * 1024 * 1024) {
+  if (file.size > SINGLE_FILE_LIMIT) {
     alert('单个章节文件不能超过2MB，如果您想导入整本小说，请使用旁边的"导入拆分"功能！');
     return;
   }
@@ -47,113 +48,18 @@ export async function importTxtFile(
   updateBook: (bookId: string, updates: Partial<Book>) => void
 ): Promise<void> {
   try {
-    const text = await file.text();
-    const contentLines = text.split('\n');
-
-    let title = file.name.replace(/\.txt$/i, '');
-    let linesToProcess = contentLines;
-
-    if (contentLines.length > 2 && contentLines[1].trim() === '') {
-      title = contentLines[0].trim();
-      linesToProcess = contentLines.slice(2);
+    const { title, chapters: importedChapters, autoParts } = await parseBookText(file);
+    const count = importedChapters.filter(c => !c.isVolume).length;
+    if (!count) {
+      alert('没有找到可导入的章节，请检查 TXT 内容。');
+      return;
     }
-
-    const chapterPattern =
-      /^\s*(第[零一二三四五六七八九十百千0-9]+[章卷回节部].*|Chapter\s*\d+.*)\s*$/i;
-    const volumePattern = /^\s*====\s*(.*?)\s*====\s*$/;
-    const importedChapters: Chapter[] = [];
-    let currentTitle = '';
-    let currentContent: string[] = [];
-    let foundChapters = false;
-
-    for (let i = 0; i < linesToProcess.length; i++) {
-      const line = linesToProcess[i];
-      if (chapterPattern.test(line) || volumePattern.test(line)) {
-        foundChapters = true;
-        const contentStr = currentContent.join('\n').trim();
-        if (contentStr.length > 0 || currentTitle !== '') {
-          const isVol = /^\s*====\s*(.*?)\s*====\s*$/.test(currentTitle);
-          let actualTitle = currentTitle;
-          if (isVol) {
-            actualTitle = currentTitle.replace(/^\s*====\s*|\s*====\s*$/g, '');
-          } else if (currentTitle === '') {
-            actualTitle = title || '前言';
-          }
-
-          const formatted = isVol ? '' : formatIndentContent(contentStr);
-          importedChapters.push({
-            id: uuidv4(),
-            title: actualTitle,
-            content: formatted,
-            wordCount: isVol ? 0 : formatted.replace(/\s/g, '').length,
-            updatedAt: Date.now(),
-            isVolume: isVol || undefined
-          });
-        }
-        currentTitle = line.trim();
-        currentContent = [];
-      } else {
-        currentContent.push(line);
-      }
-    }
-
-    if (foundChapters) {
-      const contentStr = currentContent.join('\n').trim();
-      if (contentStr.length > 0 || currentTitle !== '') {
-        const isVol = /^\s*====\s*(.*?)\s*====\s*$/.test(currentTitle);
-        let actualTitle = currentTitle;
-        if (isVol) {
-          actualTitle = currentTitle.replace(/^\s*====\s*|\s*====\s*$/g, '');
-        } else if (currentTitle === '') {
-          actualTitle = title || '前言';
-        }
-
-        if (actualTitle !== (title || '前言') || contentStr.length > 0) {
-          const formatted = isVol ? '' : formatIndentContent(contentStr);
-          importedChapters.push({
-            id: uuidv4(),
-            title: actualTitle,
-            content: formatted,
-            wordCount: isVol ? 0 : formatted.replace(/\s/g, '').length,
-            updatedAt: Date.now(),
-            isVolume: isVol || undefined
-          });
-        }
-      }
-    } else {
-      const textChunks = linesToProcess.join('\n').split(/\n{4,}/);
-      if (textChunks.length > 1) {
-        textChunks.forEach((chunk, index) => {
-          if (chunk.trim()) {
-            const lines = chunk.trim().split('\n');
-            const chapTitle = lines[0].trim();
-            const chapContent = formatIndentContent(lines.slice(1).join('\n').trim());
-            importedChapters.push({
-              id: uuidv4(),
-              title: chapTitle || `第${index + 1}章`,
-              content: chapContent,
-              wordCount: chapContent.replace(/\s/g, '').length,
-              updatedAt: Date.now()
-            });
-          }
-        });
-      } else {
-        const formattedContent = formatIndentContent(linesToProcess.join('\n').trim());
-        importedChapters.push({
-          id: uuidv4(),
-          title: title || '导入章节',
-          content: formattedContent,
-          wordCount: formattedContent.replace(/\s/g, '').length,
-          updatedAt: Date.now()
-        });
-      }
-    }
-
+    const tip = autoParts ? '超长正文已自动分段，续段以“续”标记。' : '';
     if (activeBook) {
       updateBook(activeBook.id, {
         chapters: [...activeBook.chapters, ...importedChapters]
       });
-      alert(`成功导入TXT并拆分为 ${importedChapters.length} 个章节，已追加到队尾。`);
+      alert(`成功追加 ${count} 章。${tip}`);
     } else {
       const now = Date.now();
       const newBook: Book = {
@@ -168,7 +74,7 @@ export async function importTxtFile(
         order: now
       };
       setBooks(current => [...addMissingVolumes([newBook]), ...current]);
-      alert(`成功导入TXT为新作品：${title}，共 ${importedChapters.length} 章。`);
+      alert(`成功导入TXT为新作品：${title}，共 ${count} 章。${tip}`);
     }
   } catch (err) {
     console.error(err);

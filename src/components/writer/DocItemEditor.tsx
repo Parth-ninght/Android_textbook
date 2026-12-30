@@ -57,29 +57,29 @@ export function DocItemEditor({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white text-gray-800">
-      <div className="flex items-center justify-between p-4 border-b">
-        <button onClick={onExit} className="p-2 -ml-2 text-gray-600">
+    <div className="writer-editor">
+      <div className="editor-toolbar">
+        <button onClick={onExit} aria-label="返回作品">
           <ChevronLeft size={24} />
         </button>
-        <div className="flex items-center gap-4">
+        <div className="editor-actions">
           <button
             onClick={onUndo}
-            className="p-2 text-gray-600 hover:text-indigo-600"
+            className="p-2 text-gray-600 hover:text-brand-600"
             title="撤销"
           >
             <Undo size={20} />
           </button>
           <button
             onClick={onRedo}
-            className="p-2 text-gray-600 hover:text-indigo-600"
+            className="p-2 text-gray-600 hover:text-brand-600"
             title="重做"
           >
             <Redo size={20} />
           </button>
           <button
             onClick={handleDeleteClick}
-            className="p-2 -mr-2 text-red-500 hover:bg-red-50 rounded transition-colors"
+            className="text-red-500 hover:bg-red-50 rounded transition-colors"
             title="删除"
           >
             <Trash2 size={20} />
@@ -87,7 +87,7 @@ export function DocItemEditor({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6 flex flex-col max-w-3xl mx-auto w-full">
+      <div className="writing-paper">
         <DebouncedInput
           key={`title-${item.id}`}
           type="text"
@@ -111,7 +111,7 @@ export function DocItemEditor({
       {/* Delete Item Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">
               删除{type === 'outlines' ? '大纲' : type === 'settings' ? '设定' : '角色'}
             </h2>

@@ -71,9 +71,11 @@ function phone(initial: Snapshot) {
 const settings = { bringToFrontOnEdit: true, webdavUrl: 'https://example.org/dav/', webdavUser: '甲', webdavPassword: '模拟密码' };
 function cloud() {
   const files = new Map<string, string>();
+  const methods: string[] = [];
   let writes = 0;
   let cachedReads = 0;
   const dav = createDav(settings, async req => {
+    methods.push(req.method);
     const name = req.url.split('/').pop();
     if (req.method === 'MKCOL') return { status: 201 };
     if (req.method === 'GET' && files.has(name) && req.ifNoneMatch === '"' + writes + '"') {
@@ -89,8 +91,79 @@ function cloud() {
     writes++;
     return { status: 201, etag: '"' + writes + '"' };
   });
-  return { files, dav, writes: () => writes, cachedReads: () => cachedReads };
+  return { files, dav, methods, writes: () => writes, cachedReads: () => cachedReads };
 }
+
+// Compare the exact file contents and check every request, including MKCOL.
+async function downloadTwice(server: ReturnType<typeof cloud>, device: ReturnType<typeof phone>) {
+  const before = new Map(server.files);
+  const { local: { kind } } = await device.load();
+  const run = async () => {
+    const start = server.methods.length;
+    const result = await syncOne(server.dav, kind, true, msg => assert.fail(msg), device);
+    const methods = server.methods.slice(start);
+    assert.ok(methods.length && methods.every(method => method === 'GET'), methods.join(', '));
+    assert.deepEqual(server.files, before);
+    return result;
+  };
+  const result = await run();
+  const first = structuredClone(await device.load());
+  assert.equal(await run(), result === '云端无备份' ? result : '本机无变化');
+  assert.deepEqual(await device.load(), first);
+  return first;
+}
+
+test('download restores locally deleted notes and folders on 304, retaining local edits and additions', async () => {
+  const server = cloud();
+  const original: Snapshot = {
+    kind: 'notes', folders: [{ id: 'f', type: 'note', name: '旅行', order: 1 }],
+    notes: [{ ...note('1'), folderId: 'f' }, note('2')],
+  };
+  server.files.set('Notes.zip', await pack(original));
+  const device = phone(notes());
+  await syncOne(server.dav, 'notes', true, msg => assert.fail(msg), device);
+  device.edit(notes(note('2', '本机改写'), note('3', '本机新增')));
+  const state = await downloadTwice(server, device);
+  assert.deepEqual(state.local, { ...original, notes: [original.notes[0], note('2', '本机改写'), note('3', '本机新增')] });
+  assert.deepEqual(state.base, original);
+  assert.equal(server.cachedReads(), 2);
+  assert.equal(server.writes(), 0);
+  await syncOne(server.dav, 'notes', false, msg => assert.fail(msg), device);
+  assert.deepEqual(await unpack('notes', server.files.get('Notes.zip')), state.local);
+  assert.equal(server.writes(), 1);
+});
+
+test('download preserves diaries missing on either side and does not duplicate conflicts after a fresh GET', async () => {
+  const server = cloud();
+  const original: Snapshot = { kind: 'diaries', folders: [], diaries: [diary, { ...diary, id: 'local' }, { ...diary, id: 'cloud' }] };
+  const a = phone(original), b = phone(original);
+  await syncOne(server.dav, 'diaries', false, () => true, a);
+  await syncOne(server.dav, 'diaries', true, () => true, b);
+  a.edit({ ...original, diaries: [{ ...diary, content: '云端修改' }, original.diaries[2]] });
+  await syncOne(server.dav, 'diaries', false, () => true, a);
+  b.edit({ ...original, diaries: [{ ...diary, content: '本机修改' }, original.diaries[1]] });
+  const { local, base } = await downloadTwice(server, b);
+  assert.deepEqual(base, (await a.load()).local);
+  assert.ok(local.kind === 'diaries');
+  assert.equal(local.diaries.length, 4);
+  assert.equal(local.diaries[0].content, '云端修改');
+  assert.equal(local.diaries[1].content, '本机修改');
+  assert.equal(local.diaries[1].syncConflict, true);
+  assert.deepEqual(local.diaries.slice(2), original.diaries.slice(1));
+});
+
+test('download never creates a directory, migrates legacy JSON or repairs a damaged ZIP remotely', async () => {
+  const server = cloud();
+  const device = phone(notes(note('local')));
+  assert.deepEqual((await downloadTwice(server, device)).local, notes(note('local')));
+  server.files.set('Notes.json', JSON.stringify(notes(note('cloud'))));
+  assert.deepEqual((await downloadTwice(server, device)).local, notes(note('local'), note('cloud')));
+  server.files.set('Notes.zip', 'broken');
+  const before = new Map(server.files);
+  await assert.rejects(syncOne(server.dav, 'notes', true, msg => assert.fail(msg), device), /损坏/);
+  assert.deepEqual(server.files, before);
+  assert.ok(server.methods.every(method => method === 'GET'));
+});
 
 test('two phones upgrade JSON once, merge independent notes, handle conflicts and repeated sync', async () => {
   const { dav, files, writes } = cloud();
@@ -212,7 +285,7 @@ test('weak, missing or mismatched validators cannot authorize an unchanged read'
   await assert.rejects(dav.read('Books.zip', '"v"'), /304/);
 });
 
-test('one-sided section deletions require consent in either direction, including download only', async () => {
+test('download recovers books and nested sections in both directions, two-way sync still asks before deletion', async () => {
   const full = { kind: 'books' as const, books: [book] };
   const reduced = structuredClone(full);
   for (const section of ['chapters', 'drafts', 'settings', 'characters', 'outlines'] as const) {
@@ -220,15 +293,22 @@ test('one-sided section deletions require consent in either direction, including
   }
   assert.equal(merge(full, reduced, full).deletions, 5);
   assert.equal(merge(reduced, full, full).deletions, 5);
-  const { dav, writes } = cloud();
+  const server = cloud();
+  const { dav, writes } = server;
   const a = phone(full), b = phone(full);
   await syncOne(dav, 'books', false, () => true, a);
   await syncOne(dav, 'books', true, () => true, b);
   a.edit(reduced);
+  assert.deepEqual((await downloadTwice(server, a)).local, full);
+  a.edit({ kind: 'books', books: [] });
+  assert.deepEqual((await downloadTwice(server, a)).local, full);
+  a.edit(reduced);
   assert.equal(await syncOne(dav, 'books', false, () => false, a), '已跳过');
   await syncOne(dav, 'books', false, () => true, a);
-  assert.equal(await syncOne(dav, 'books', true, msg => { assert.match(msg, /5 项/); return false; }, b), '已跳过');
-  assert.deepEqual((await b.load()).local, full);
+  assert.equal(await syncOne(dav, 'books', false, msg => { assert.match(msg, /5 项/); return false; }, b), '已跳过');
+  const result = await downloadTwice(server, b);
+  assert.deepEqual(result.local, full);
+  assert.deepEqual(result.base, reduced);
   assert.equal(writes(), 2);
 });
 

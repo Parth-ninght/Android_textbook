@@ -7,7 +7,7 @@ export const highlightText = (text: string, query: string): React.ReactNode => {
   const parts = text.split(new RegExp(`(${escapedQuery})`, 'gi'));
   return parts.map((part, i) => 
     part.toLowerCase() === query.toLowerCase() ? (
-      <span key={i} className="text-yellow-600 font-medium">{part}</span>
+      <mark key={i} className="bg-[#f5dfab] text-[#5c4019] rounded-sm font-medium">{part}</mark>
     ) : (
       part
     )

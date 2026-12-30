@@ -126,16 +126,16 @@ export function BookDetailView({
   );
 
   return (
-    <div className="flex flex-col h-full bg-[#f8f9fa] relative">
-      <div className="p-4 flex items-center justify-between border-b bg-white">
-        <button onClick={onExit} className="p-2 -ml-2 text-gray-600 hover:text-gray-900">
-          <ChevronLeft size={24} />
+    <div className="book-detail flex flex-col h-full bg-paper relative">
+      <div className="book-toolbar">
+        <button onClick={onExit} aria-label="返回书架">
+          <ChevronLeft size={22} />书架
         </button>
         <div className="flex items-center gap-1">
           <div className="relative">
             <button
               onClick={() => setShowExportMenu(!showExportMenu)}
-              className="p-2 text-gray-500 hover:text-indigo-600 rounded-full"
+              className="p-2 text-gray-500 hover:text-brand-600 rounded-full"
               title="导出"
             >
               <Download size={20} />
@@ -146,7 +146,7 @@ export function BookDetailView({
                   className="fixed inset-0 z-40"
                   onClick={() => setShowExportMenu(false)}
                 ></div>
-                <div className="absolute right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
+                <div className="absolute right-0 mt-2 bg-surface rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
                   <button
                     onClick={() => {
                       setShowExportMenu(false);
@@ -178,25 +178,25 @@ export function BookDetailView({
           </button>
           <button
             onClick={onEnterReader}
-            className="p-2 text-gray-500 hover:text-indigo-600 rounded-full"
+            className="p-2 text-gray-500 hover:text-brand-600 rounded-full"
             title="阅读模式"
           >
-            <BookOpen size={20} />
+            <BookOpen size={20} /><span className="hidden sm:inline">阅读</span>
           </button>
           <button
             onClick={onEnterSearch}
-            className="p-2 text-gray-500 hover:text-indigo-600 rounded-full"
+            className="p-2 text-gray-500 hover:text-brand-600 rounded-full"
             title="全书搜索"
           >
-            <Search size={20} />
+            <Search size={20} /><span className="hidden sm:inline">全书搜索</span>
           </button>
         </div>
       </div>
 
       {/* Main Content Area (Max width wrapper) */}
-      <div className="flex-1 flex flex-col min-h-0 max-w-3xl mx-auto w-full px-4 pt-4 pb-2 overflow-hidden">
+      <div className="book-layout">
         {/* Book Info Card (Fixed top) */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 sm:gap-5 mb-3 shrink-0">
+        <div className="book-summary">
           {/* Book Cover */}
           <div className="relative group shrink-0">
             <button
@@ -208,7 +208,7 @@ export function BookDetailView({
                   fileInputRef.current?.click();
                 }
               }}
-              className="w-16 h-24 sm:w-20 sm:h-28 bg-gradient-to-br from-indigo-900 to-indigo-950 rounded-lg flex flex-col items-center justify-center relative overflow-hidden shadow-sm cursor-pointer border border-indigo-800/40 select-none text-left focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              className="detail-cover bg-gradient-to-br from-brand-800 to-brand-950 rounded-lg flex flex-col items-center justify-center relative overflow-hidden shadow-sm cursor-pointer border border-brand-800/40 select-none text-left focus:outline-none focus:ring-2 focus:ring-brand-400"
               title={activeBook.coverImage ? '点击管理封面' : '点击添加封面'}
             >
               {activeBook.coverImage ? (
@@ -224,15 +224,15 @@ export function BookDetailView({
                   </div>
                 </>
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-between p-1.5 text-center">
-                  <h3 className="font-bold text-white text-[11px] leading-tight line-clamp-3 mt-1">
+                <div className="default-cover w-full h-full flex flex-col items-center justify-between px-1 py-2 text-center">
+                  <h3 className="font-bold text-white text-[11px] leading-snug line-clamp-3 mt-1 break-all">
                     {activeBook.title}
                   </h3>
-                  <div className="flex flex-col items-center justify-center mb-1">
-                    <div className="p-1 rounded-full bg-white/15 text-indigo-200 group-hover:bg-white/25 transition-colors">
+                  <div className="flex flex-col items-center justify-center mb-1 relative">
+                    <div className="p-1 rounded-full bg-white/15 text-[#cce6d6] group-hover:bg-white/25 transition-colors">
                       <Camera size={14} />
                     </div>
-                    <span className="text-[9px] text-indigo-200 mt-0.5">添加封面</span>
+                    <span className="text-[9px] text-[#cce6d6] mt-0.5">添加封面</span>
                   </div>
                 </div>
               )}
@@ -259,36 +259,36 @@ export function BookDetailView({
               </button>
             )}
           </div>
-          <div className="flex-1 flex flex-col justify-between py-0.5">
+          <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
             <div>
               <DebouncedInput
                 key={`title-${activeBook.id}`}
                 type="text"
                 defaultValue={activeBook.title}
                 onChange={value => onUpdateBook({ title: value })}
-                className="text-base sm:text-lg font-bold text-gray-800 border-none outline-none w-full mb-1 hover:bg-gray-50 focus:bg-white focus:ring-1 focus:ring-indigo-100 rounded px-1 -ml-1"
+                className="text-base sm:text-lg font-bold text-gray-800 border-none outline-none w-full mb-1 hover:bg-gray-50 focus:bg-surface focus:ring-1 focus:ring-brand-100 rounded px-1 -ml-1"
                 placeholder="作品名称"
               />
               <DebouncedTextarea
                 key={`desc-${activeBook.id}`}
                 defaultValue={activeBook.description}
                 onChange={value => onUpdateBook({ description: value })}
-                className="text-xs text-gray-500 w-full resize-none border-none outline-none hover:bg-gray-50 focus:bg-white focus:ring-1 focus:ring-indigo-100 rounded px-1 -ml-1"
+                className="text-xs text-gray-500 w-full resize-none border-none outline-none hover:bg-gray-50 focus:bg-surface focus:ring-1 focus:ring-brand-100 rounded px-1 -ml-1"
                 placeholder="添加作品简介..."
                 rows={2}
               />
             </div>
             <div className="flex items-center justify-between text-xs text-gray-400 gap-2 flex-wrap">
               <div className="flex items-center gap-2 sm:gap-3">
-                <span>总字数: {totalWords}</span>
+                <span>{totalWords} 字</span>
                 <span>•</span>
-                <span>{activeBook.chapters.filter(c => !c.isVolume).length} 章节</span>
+                <span>{activeBook.chapters.filter(c => !c.isVolume).length} 章</span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-indigo-600 hover:text-indigo-700 hover:underline"
+                  className="text-brand-600 hover:text-brand-700 hover:underline"
                 >
                   {activeBook.coverImage ? '更换' : '加封面'}
                 </button>
@@ -310,7 +310,7 @@ export function BookDetailView({
         </div>
 
         {/* Navigation Tabs (Fixed top) */}
-        <div className="flex border-b border-gray-200 mb-3 bg-white rounded-xl px-2 py-1 shadow-sm shrink-0">
+        <div className="book-tabs">
           {(
             [
               { key: 'chapters', label: '目录' },
@@ -323,11 +323,7 @@ export function BookDetailView({
             <button
               key={tab.key}
               onClick={() => setBookTab(tab.key)}
-              className={`flex-1 py-1.5 sm:py-2 text-center text-sm font-medium rounded-lg transition-colors ${
-                bookTab === tab.key
-                  ? 'bg-indigo-50 text-indigo-600'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
+              aria-pressed={bookTab === tab.key}
             >
               {tab.label}
             </button>
@@ -356,11 +352,11 @@ export function BookDetailView({
 
           {bookTab === 'drafts' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-              <div className="flex justify-between items-center mb-3 shrink-0">
+              <div className="writer-list-heading">
                 <h2 className="font-bold text-gray-700">草稿箱</h2>
                 <button
                   onClick={() => onCreateDraft(activeBook.id)}
-                  className="text-indigo-600 text-sm font-medium flex items-center gap-1"
+                  className="text-brand-600 text-sm font-medium flex items-center gap-1"
                 >
                   <Plus size={16} /> 新建草稿
                 </button>
@@ -368,15 +364,17 @@ export function BookDetailView({
 
               <div className="flex-1 overflow-y-auto min-h-0 space-y-2 pb-16">
                 {!activeBook.drafts || activeBook.drafts.length === 0 ? (
-                  <div className="text-center text-gray-400 py-10">暂无草稿，点击右上角新建</div>
+                  <div className="text-center text-gray-400 py-10">暂无草稿</div>
                 ) : (
                   activeBook.drafts.map(draft => (
                     <div
                       key={draft.id}
                       onClick={() => onSelectDraft(draft.id)}
-                      className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex justify-between items-center cursor-pointer active:scale-[0.98] transition-transform group"
+                      className="bg-surface p-4 rounded-lg shadow-sm border border-gray-100 flex justify-between items-center cursor-pointer active:scale-[0.98] transition-transform group"
                     >
-                      <div className="flex-1 truncate pr-4">
+                      <div tabIndex={0} role="button" className="flex-1 truncate pr-4" onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectDraft(draft.id); }
+                      }}>
                         <span className="font-medium text-gray-800">
                           {draft.title || '无标题草稿'}
                         </span>
@@ -394,7 +392,7 @@ export function BookDetailView({
                                 title: draft.title || '无标题草稿'
                               });
                             }}
-                            className="p-1.5 text-gray-400 hover:text-red-500 bg-white shadow-sm border border-gray-100 rounded-full shrink-0 transition-colors"
+                            className="p-1.5 text-gray-400 hover:text-red-500 bg-surface shadow-sm border border-gray-100 rounded-full shrink-0 transition-colors"
                             title="删除草稿"
                           >
                             <Trash2 size={14} />
@@ -412,7 +410,7 @@ export function BookDetailView({
             <DocItemList
               items={activeBook.outlines || []}
               title="大纲列表"
-              emptyText="暂无大纲，点击右上角新建"
+              emptyText="暂无大纲"
               onAddGroup={() => onCreateDocItem(activeBook.id, 'outlines', true)}
               onAddItem={() => onCreateDocItem(activeBook.id, 'outlines')}
               onAddItemToVolume={volId =>
@@ -442,7 +440,7 @@ export function BookDetailView({
             <DocItemList
               items={activeBook.characters || []}
               title="角色列表"
-              emptyText="暂无角色，点击右上角新建"
+              emptyText="暂无角色"
               onAddGroup={() => onCreateDocItem(activeBook.id, 'characters', true)}
               onAddItem={() => onCreateDocItem(activeBook.id, 'characters')}
               onAddItemToVolume={volId =>
@@ -472,7 +470,7 @@ export function BookDetailView({
             <DocItemList
               items={activeBook.settings || []}
               title="设定列表"
-              emptyText="暂无设定，点击右上角新建"
+              emptyText="暂无设定"
               onAddGroup={() => onCreateDocItem(activeBook.id, 'settings', true)}
               onAddItem={() => onCreateDocItem(activeBook.id, 'settings')}
               onAddItemToVolume={volId =>
@@ -503,7 +501,7 @@ export function BookDetailView({
       {/* Delete Draft Modal */}
       {draftToDelete && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除草稿</h2>
             <p className="text-gray-500 mb-6">
               确定要删除草稿“{draftToDelete.title}”吗？此操作不可恢复。
@@ -532,7 +530,7 @@ export function BookDetailView({
       {/* Delete Book Modal */}
       {bookToDelete && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除作品</h2>
             <p className="text-gray-500 mb-6">
               该作品内包含已创作的内容（章节、大纲或设定），删除后将无法恢复。确定要删除吗？
@@ -577,7 +575,7 @@ export function BookDetailView({
             className="fixed inset-0"
             onClick={() => setShowCoverActionMenu(false)}
           />
-          <div className="bg-white rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl p-5 relative z-10 animate-in fade-in zoom-in-95 flex flex-col gap-2">
+          <div className="bg-surface rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl p-5 relative z-10 animate-in fade-in zoom-in-95 flex flex-col gap-2">
             <h3 className="text-base font-bold text-gray-800 mb-1 text-center">封面选项</h3>
             <button
               type="button"
@@ -585,9 +583,9 @@ export function BookDetailView({
                 setShowCoverActionMenu(false);
                 fileInputRef.current?.click();
               }}
-              className="w-full py-2.5 px-4 text-left text-sm font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-xl flex items-center gap-2.5 transition-colors"
+              className="w-full py-2.5 px-4 text-left text-sm font-medium text-gray-700 hover:bg-brand-50 hover:text-brand-600 rounded-xl flex items-center gap-2.5 transition-colors"
             >
-              <Camera size={18} className="text-indigo-500" />
+              <Camera size={18} className="text-brand-500" />
               更换新图片并裁剪
             </button>
             {activeBook.coverImage && (
@@ -597,9 +595,9 @@ export function BookDetailView({
                   setShowCoverActionMenu(false);
                   setPendingCropImage(activeBook.coverImage || null);
                 }}
-                className="w-full py-2.5 px-4 text-left text-sm font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-xl flex items-center gap-2.5 transition-colors"
+                className="w-full py-2.5 px-4 text-left text-sm font-medium text-gray-700 hover:bg-brand-50 hover:text-brand-600 rounded-xl flex items-center gap-2.5 transition-colors"
               >
-                <Crop size={18} className="text-indigo-500" />
+                <Crop size={18} className="text-brand-500" />
                 重新调整当前裁剪
               </button>
             )}
@@ -630,7 +628,7 @@ export function BookDetailView({
       {/* Remove Cover Confirmation Modal */}
       {showRemoveCoverModal && (
         <div className="fixed inset-0 bg-black/50 z-[110] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">移除封面</h2>
             <p className="text-gray-500 mb-6 text-sm leading-relaxed">
               确定要移除《{activeBook.title}》的封面图片吗？移除后将恢复为默认文字封面。

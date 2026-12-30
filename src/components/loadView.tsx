@@ -36,8 +36,8 @@ export function loadView<P extends object>(load: () => Promise<ComponentType<P>>
     if (Page) return <Page {...props} />;
     if (failed) {
       return (
-        <div className="h-full bg-white p-6 text-sm text-center text-gray-600" role="alert">
-          页面未能打开。<button className="text-indigo-600" onClick={() => {
+        <div className="h-full bg-surface p-6 text-sm text-center text-gray-600" role="alert">
+          页面未能打开。<button className="text-brand-600" onClick={() => {
             setRetrying(true);
             setFailed(false);
           }}>重试</button>

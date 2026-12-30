@@ -36,9 +36,10 @@ export async function syncOne(
     throw new ArchiveError('云端' + (zip ? ' ZIP' : ' JSON') + ' 损坏或格式不兼容，已停止同步');
   }
 
-  // Only a known ZIP base can establish that an absent item was deleted.
+  // Downloads still use the ZIP base to distinguish edits from conflicts,
+  // but a missing row on either side is never a deletion in this mode.
   const { data, conflicts, deletions } = remote
-    ? merge(local, remote, zip ? base : undefined)
+    ? merge(local, remote, zip ? base : undefined, downloadOnly ? 'download' : 'sync')
     : { data: local, conflicts: 0, deletions: 0 };
   if (deletions && !confirmDeletes(label + '有 ' + deletions + ' 项在一端被删除。继续将同步这些删除，取消会跳过本模块。是否继续？')) {
     return '已跳过';

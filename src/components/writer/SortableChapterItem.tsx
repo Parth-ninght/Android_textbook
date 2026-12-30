@@ -59,7 +59,8 @@ export function SortableChapterItem({
             e.stopPropagation();
             if (onToggleCollapse) onToggleCollapse();
           }}
-          className="text-gray-400 hover:text-gray-600 px-1"
+          aria-label={isCollapsed ? '展开分卷' : '折叠分卷'} aria-expanded={!isCollapsed}
+          className="text-gray-500 hover:text-gray-600 p-2"
         >
           <span className={`text-xs transition-transform inline-block ${isCollapsed ? '' : 'rotate-90'}`}>▶</span>
         </button>
@@ -82,8 +83,8 @@ export function SortableChapterItem({
             className="text-sm font-bold text-gray-500 bg-transparent border-b border-gray-400 outline-none w-48 ml-1"
           />
         ) : (
-          <div className="flex items-center gap-2 ml-1">
-            <span className="text-sm font-bold text-gray-700 tracking-wider">{chapter.title}</span>
+          <div className="flex items-center gap-2 ml-1 min-w-0">
+            <span className="text-sm font-bold text-gray-700 tracking-wider truncate">{chapter.title}</span>
             <span className="text-xs text-gray-400">({itemCount})</span>
           </div>
         )}
@@ -94,7 +95,7 @@ export function SortableChapterItem({
               e.stopPropagation();
               onDelete();
             }}
-            className="p-1.5 text-gray-400 hover:text-red-500 bg-white shadow-sm border border-gray-100 rounded-full transition-opacity opacity-0 group-hover:opacity-100"
+            className="p-1.5 text-gray-400 hover:text-red-500 bg-surface shadow-sm border border-gray-100 rounded-full transition-opacity"
             title="删除分卷"
           >
             <Trash2 size={14} />
@@ -111,15 +112,23 @@ export function SortableChapterItem({
       {...(!isSelectMode && isDraggable ? attributes : {})}
       {...(!isSelectMode && isDraggable ? listeners : {})}
       onClick={onClick}
-      className={`bg-white p-4 rounded-lg shadow-sm border ${
-        isSelected ? 'border-indigo-500 bg-indigo-50/30' : 'border-gray-100'
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'Enter' || (event.key === ' ' && (!isDraggable || isSelectMode))) {
+          event.preventDefault();
+          onClick();
+        } else if (isDraggable && !isSelectMode) listeners?.onKeyDown?.(event);
+      }}
+      role="button" tabIndex={0}
+      className={`bg-surface px-3 py-2 min-h-14 rounded-xl shadow-sm border ${
+        isSelected ? 'border-brand-500 bg-brand-50/30' : 'border-gray-100'
       } flex justify-between items-center cursor-pointer transition-transform ${
         !isSelectMode && isDraggable ? 'active:scale-[0.98]' : ''
       } group`}
     >
       <div className="flex-1 truncate pr-4 flex items-center">
         {isSelectMode && (
-          <div className="mr-3 text-indigo-600 transition-transform flex-shrink-0">
+          <div className="mr-3 text-brand-600 transition-transform flex-shrink-0">
             {isSelected ? <CheckCircle2 size={20} /> : <Circle size={20} className="text-gray-300" />}
           </div>
         )}
@@ -128,7 +137,7 @@ export function SortableChapterItem({
             {index + 1}.
           </span>
         )}
-        <span className="font-medium text-gray-800">{chapter.title}</span>
+        <span className="font-medium text-gray-800 truncate">{chapter.title}</span>
       </div>
       <div className="flex items-center gap-3">
         <span className="text-xs text-gray-400 whitespace-nowrap">{chapter.wordCount} 字</span>
@@ -138,7 +147,7 @@ export function SortableChapterItem({
               e.stopPropagation();
               onDelete();
             }}
-            className="p-1.5 text-gray-300 hover:text-red-500 transition-opacity"
+            className="p-3 text-gray-400 hover:text-red-500 transition-opacity"
             title="删除章节"
           >
             <Trash2 size={16} />

@@ -16,9 +16,10 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 type Row = { id: string; syncConflictOf?: string; updatedAt?: number; title?: string; name?: string };
-const automatic = new Set(['updatedAt', 'wordCount', 'lastOpenedAt', 'lastReadChapterId', 'lastReadPage']);
+const readingFields = ['lastOpenedAt', 'lastReadChapterId', 'lastReadPage', 'lastReadPosition'];
+const automatic = new Set(['updatedAt', 'wordCount', ...readingFields]);
 
-export function merge(local: Snapshot, remote: Snapshot, base?: Snapshot) {
+export function merge(local: Snapshot, remote: Snapshot, base?: Snapshot, mode: 'sync' | 'download' = 'sync') {
   let conflicts = 0;
   let deletions = 0;
   // Preserve whichever side reordered the existing items. Insert new items
@@ -53,15 +54,23 @@ export function merge(local: Snapshot, remote: Snapshot, base?: Snapshot) {
         const existing = a || c;
         // Only infer deletion for an item known to be on both sides before.
         // If someone edited it meanwhile, keep the edited version.
-        if (old && same(existing, old)) deletions++;
+        if (mode === 'sync' && old && same(existing, old)) deletions++;
         else result.push(existing);
         continue;
       }
       if (same(a, c)) { result.push(a); continue; }
-      // A one-sided book change can include deletions deep inside a section.
-      // Keep the entire changed version, but count those removals for consent.
+      // Taking a changed book wholesale would also take any section deletions.
+      // On download keep its metadata, but merge its lists just like top-level rows.
       const changed = same(c, old) ? a : same(a, old) ? c : undefined;
       if (changed) {
+        if (books && mode === 'download') {
+          const restored = { ...changed };
+          for (const key of sections) {
+            if (old[key]?.length) restored[key] = list(a[key] ?? [], c[key] ?? [], old[key]);
+          }
+          result.push(restored);
+          continue;
+        }
         if (books) {
           for (const key of sections) {
             if (!old[key]?.length) continue;
@@ -114,7 +123,7 @@ export function merge(local: Snapshot, remote: Snapshot, base?: Snapshot) {
           merged[key] = list(a[key] || [], c[key] || [], old?.[key]);
         }
         const reading = (a['lastOpenedAt'] || 0) > (c['lastOpenedAt'] || 0) ? a : c;
-        for (const key of ['lastOpenedAt', 'lastReadChapterId', 'lastReadPage']) {
+        for (const key of readingFields) {
           if (key in reading) merged[key] = reading[key];
         }
       }

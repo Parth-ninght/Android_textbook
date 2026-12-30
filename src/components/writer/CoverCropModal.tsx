@@ -190,32 +190,32 @@ export function CoverCropModal({ imageSrc, onConfirm, onCancel }: CoverCropModal
 
   return (
     <div className="fixed inset-0 bg-black/80 z-[120] flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-gray-900 border border-gray-800 text-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div className="bg-zinc-900 border border-zinc-800 text-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[92dvh] overflow-y-auto">
         {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0">
+        <div className="p-4 border-b border-zinc-800 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-gray-100 flex items-center gap-2">
-              <Move size={18} className="text-indigo-400" />
+            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <Move size={18} className="text-brand-400" />
               调整封面裁剪区域
             </h2>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-zinc-400 mt-0.5">
               拖动图片移动位置，滑动缩放或旋转以选取最佳封面
             </p>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-full transition-colors"
+            className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Viewport Area */}
-        <div className="flex-1 min-h-[360px] p-4 flex flex-col items-center justify-center bg-gray-950 overflow-hidden select-none relative">
+        <div className="flex-1 min-h-[360px] p-4 flex flex-col items-center justify-center bg-zinc-950 overflow-hidden select-none relative">
           {imageLoaded ? (
             <div
-              className="relative cursor-grab active:cursor-grabbing border-2 border-indigo-500 rounded-lg shadow-2xl overflow-hidden bg-black touch-none"
+              className="relative cursor-grab active:cursor-grabbing border-2 border-brand-500 rounded-lg shadow-2xl overflow-hidden bg-black touch-none"
               style={{ width: `${CROP_WIDTH}px`, height: `${CROP_HEIGHT}px` }}
               onMouseDown={handleMouseDown}
               onTouchStart={handleTouchStart}
@@ -257,23 +257,23 @@ export function CoverCropModal({ imageSrc, onConfirm, onCancel }: CoverCropModal
               </div>
 
               {/* Aspect Ratio Badge */}
-              <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-[10px] text-gray-200 px-1.5 py-0.5 rounded font-mono pointer-events-none">
+              <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-[10px] text-zinc-200 px-1.5 py-0.5 rounded font-mono pointer-events-none">
                 2 : 3
               </div>
             </div>
           ) : (
-            <div className="text-sm text-gray-400">正在载入图片...</div>
+            <div className="text-sm text-zinc-400">正在载入图片...</div>
           )}
         </div>
 
         {/* Toolbar & Controls */}
-        <div className="p-4 bg-gray-900 border-t border-gray-800 flex flex-col gap-3 shrink-0">
+        <div className="p-4 bg-zinc-900 border-t border-zinc-800 flex flex-col gap-3 shrink-0">
           {/* Zoom Slider */}
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setZoom(prev => Math.max(prev - 0.1, 0.8))}
-              className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+              className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded transition-colors"
               title="缩小"
             >
               <ZoomOut size={16} />
@@ -285,57 +285,57 @@ export function CoverCropModal({ imageSrc, onConfirm, onCancel }: CoverCropModal
               step="0.05"
               value={zoom}
               onChange={e => setZoom(parseFloat(e.target.value))}
-              className="flex-1 accent-indigo-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg"
+              className="flex-1 accent-brand-500 cursor-pointer h-1.5 bg-zinc-700 rounded-lg"
             />
             <button
               type="button"
               onClick={() => setZoom(prev => Math.min(prev + 0.1, 3.5))}
-              className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+              className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded transition-colors"
               title="放大"
             >
               <ZoomIn size={16} />
             </button>
-            <span className="text-xs font-mono text-gray-400 w-10 text-right">
+            <span className="text-xs font-mono text-zinc-400 w-10 text-right">
               {Math.round(zoom * 100)}%
             </span>
           </div>
 
           {/* Secondary Actions */}
-          <div className="flex items-center justify-between text-xs text-gray-300">
+          <div className="flex items-center justify-between text-xs text-zinc-300">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleRotate}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-1.5 transition-colors"
+                className="px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg flex items-center gap-1.5 transition-colors"
               >
-                <RotateCw size={14} className="text-indigo-400" />
+                <RotateCw size={14} className="text-brand-400" />
                 旋转 90°
               </button>
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-1.5 transition-colors"
+                className="px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg flex items-center gap-1.5 transition-colors"
               >
                 <RotateCcw size={14} />
                 居中重置
               </button>
             </div>
-            <span className="text-[11px] text-gray-500">双指可捏合缩放</span>
+            <span className="text-[11px] text-zinc-500">双指可捏合缩放</span>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-800">
+          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-800">
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 rounded-xl transition-colors"
+              className="px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800 rounded-xl transition-colors"
             >
               取消
             </button>
             <button
               type="button"
               onClick={handleConfirm}
-              className="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-xl flex items-center gap-1.5 shadow-md shadow-indigo-600/30 transition-all active:scale-98"
+              className="px-4 py-2 text-sm bg-action hover:bg-brand-500 text-white font-medium rounded-xl flex items-center gap-1.5 shadow-md shadow-brand-600/30 transition-all active:scale-98"
             >
               <Check size={16} />
               确定设为封面

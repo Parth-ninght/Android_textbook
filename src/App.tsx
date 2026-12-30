@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Edit3, Calendar, BookOpen, LogOut } from 'lucide-react';
+import { NotebookPen, CalendarDays, BookOpen, LogOut, Feather, Settings } from 'lucide-react';
 import { useLocalStorage } from './store';
 import type { AppSettings } from './types';
 import { useExitPrompt } from './hooks/useExitPrompt';
@@ -15,9 +15,9 @@ import { loadView } from './components/loadView';
 import { openDb } from './lib/idb';
 
 const tabs = [
-  { id: 'notes', label: '记事', color: 'text-indigo-600', icon: Edit3, Page: loadView(() => import('./components/Notes').then(m => m.default)) },
-  { id: 'diary', label: '日记', color: 'text-orange-500', icon: Calendar, Page: loadView(() => import('./components/Diary').then(m => m.default)) },
-  { id: 'writer', label: '作家', color: 'text-indigo-900', icon: BookOpen, Page: loadView(() => import('./components/Writer').then(m => m.default)) },
+  { id: 'notes', label: '记事', icon: NotebookPen, Page: loadView(() => import('./components/Notes').then(m => m.default)) },
+  { id: 'diary', label: '日记', icon: CalendarDays, Page: loadView(() => import('./components/Diary').then(m => m.default)) },
+  { id: 'writer', label: '作家', icon: BookOpen, Page: loadView(() => import('./components/Writer').then(m => m.default)) },
 ] as const;
 type Tab = typeof tabs[number]['id'];
 
@@ -99,9 +99,9 @@ export default function App() {
   };
 
   return (
-    <div className="bg-gray-100 min-h-screen flex justify-center">
-      <div className="w-full max-w-md bg-white h-screen flex flex-col shadow-2xl relative overflow-hidden">
-        <div className="flex-1 overflow-hidden relative">
+    <div className="app-frame">
+      <div className="app-shell">
+        <main className="relative min-w-0 min-h-0 flex-1 overflow-hidden">
           {/* One indicator spans settings, module and data reads without restarting the fade. */}
           {(!ready || activeTab !== visibleTab) &&
             <StorageStatusView status={settingsStatus} switching={firstPageReady} />}
@@ -111,18 +111,22 @@ export default function App() {
                 isActiveTab={activeTab === id} onReady={activeTab === id ? showPage : undefined} />
             </TabPanel>
           ))}
-        </div>
+        </main>
         {ready && !isEditing && (
-          <nav className="bg-white border-t border-gray-100 flex justify-around items-center p-2 pb-safe z-50 relative">
-            {tabs.map(({ id, label, icon: Icon, color, Page }) => (
-              <button key={id} onPointerDown={() => void Page.preload().catch(() => {})}
-                onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}
-                className={'flex flex-col items-center p-2 rounded-xl transition-colors min-w-[64px] ' +
-                  (activeTab === id ? color : 'text-gray-400 hover:text-gray-600')}>
-                <Icon size={24} className="mb-1" />
-                <span className="text-[10px] font-medium">{label}</span>
+          <nav className="app-nav" aria-label="主导航">
+            <div className="app-brand">
+              <span><Feather size={23} strokeWidth={1.7} /></span>随手记
+            </div>
+            {tabs.map(({ id, label, icon: Icon, Page }) => (
+              <button key={id} data-section={id} onPointerDown={() => void Page.preload().catch(() => {})}
+                onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}>
+                <Icon size={22} strokeWidth={activeTab === id ? 2.15 : 1.8} />
+                <span>{label}</span>
               </button>
             ))}
+            <button className="nav-settings" onClick={openSettings}>
+              <Settings size={21} /><span>设置</span>
+            </button>
           </nav>
         )}
         {showSettings && (
@@ -133,7 +137,7 @@ export default function App() {
         {/* Exit Prompt Modal */}
         {showExitPrompt && (
           <div className="absolute inset-0 bg-black/50 z-[200] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="bg-surface rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
               <div className="p-6 text-center">
                 <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
                   <LogOut size={32} />

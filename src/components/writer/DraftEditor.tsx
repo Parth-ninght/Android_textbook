@@ -54,47 +54,47 @@ export function DraftEditor({
 
   return (
     <div
-      className={`flex flex-col h-full ${!isImmersive ? 'bg-white text-gray-800' : ''}`}
+      className={`writer-editor ${!isImmersive ? 'bg-surface text-gray-800' : ''}`}
       style={immersiveStyle}
     >
       {!isImmersive && (
-        <div className="flex items-center justify-between p-4 border-b">
-          <button onClick={onExit} className="p-2 -ml-2 text-gray-600">
+        <div className="editor-toolbar">
+          <button onClick={onExit} aria-label="返回作品">
             <ChevronLeft size={24} />
           </button>
-          <div className="flex gap-4 items-center">
+          <div className="editor-actions">
             <span className="text-xs text-gray-400">{activeDraft.wordCount} 字</span>
             <button
               onClick={onUndo}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="撤销"
             >
               <Undo size={20} />
             </button>
             <button
               onClick={onRedo}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="重做"
             >
               <Redo size={20} />
             </button>
             <button
-              onClick={handleOpenInsertModal}
-              className="p-2 text-indigo-600 hover:bg-indigo-50 rounded flex items-center gap-1 text-sm font-medium"
+              title="插入章节" onClick={handleOpenInsertModal}
+              className="p-2 text-brand-600 hover:bg-brand-50 rounded flex items-center gap-1 text-sm font-medium"
             >
               <Send size={16} />
-              <span>插入章节</span>
+              <span className="hidden min-[400px]:inline">插入章节</span>
             </button>
             <button
               onClick={() => setIsImmersive(true)}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="沉浸模式"
             >
               <EyeOff size={20} />
             </button>
             <button
               onClick={() => setShowDeleteConfirm(true)}
-              className="p-2 -mr-2 text-red-500 hover:bg-red-50 rounded transition-colors"
+              className="text-red-500 hover:bg-red-50 rounded transition-colors"
               title="删除草稿"
             >
               <Trash2 size={20} />
@@ -106,15 +106,15 @@ export function DraftEditor({
       {isImmersive && (
         <div className="absolute top-4 right-4 z-50">
           <button
-            onClick={() => setIsImmersive(false)}
-            className="p-2 text-gray-500 hover:text-white bg-gray-800/50 rounded-full"
+            aria-label="退出沉浸模式" onClick={() => setIsImmersive(false)}
+            className="p-3 text-white bg-black/60 rounded-full"
           >
             <EyeOff size={20} />
           </button>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-6 flex flex-col max-w-3xl mx-auto w-full">
+      <div className="writing-paper">
         <DebouncedInput
           key={`title-${activeDraft.id}`}
           type="text"
@@ -141,7 +141,7 @@ export function DraftEditor({
       {/* Delete Draft Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除草稿</h2>
             <p className="text-gray-500 mb-6">
               确定要删除草稿“{activeDraft.title || '无标题草稿'}”吗？此操作不可恢复。
@@ -170,7 +170,7 @@ export function DraftEditor({
       {/* Insert Draft Modal */}
       {showInsertModal && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-xl font-bold text-gray-800 mb-4">插入章节</h2>
             <p className="text-sm text-gray-500 mb-4">
               选择要插入的位置，草稿将作为新章节插入到该位置。
@@ -184,7 +184,7 @@ export function DraftEditor({
                 max={textChapterCount + 1}
                 value={insertPosition}
                 onChange={e => setInsertPosition(parseInt(e.target.value) || 1)}
-                className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none"
               />
               <p className="text-xs text-gray-400 mt-2">当前共有 {textChapterCount} 章</p>
             </div>
@@ -198,7 +198,7 @@ export function DraftEditor({
               </button>
               <button
                 onClick={handleConfirmInsert}
-                className="flex-1 py-3 bg-indigo-600 text-white font-medium rounded-xl hover:bg-indigo-700 transition-colors"
+                className="flex-1 py-3 bg-action text-white font-medium rounded-xl hover:bg-action transition-colors"
               >
                 确认插入
               </button>

@@ -68,12 +68,15 @@ export function RichEditor({ value, onChange, placeholder, className, editorRef 
     <div
       ref={ref}
       contentEditable
+      role="textbox"
+      aria-multiline="true"
+      aria-label={placeholder}
       onInput={syncContent}
       onBlur={syncContent}
       className={`prose prose-indigo max-w-none w-full outline-none focus:outline-none min-h-[50vh] ${className || ''}`}
       data-placeholder={placeholder}
       style={{
-        minHeight: '60vh',
+        minHeight: 'min(45vh, 100%)',
         paddingBottom: '20vh'
       }}
     />

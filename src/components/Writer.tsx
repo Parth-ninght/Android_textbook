@@ -22,6 +22,7 @@ import {
   exportBooksToZip
 } from './writer/bookImportExport';
 import { compressImageFile } from '../lib/imageUtils';
+import { SINGLE_FILE_LIMIT } from '../lib/bookText';
 
 export default function WriterTab({
   setIsEditing,
@@ -140,7 +141,6 @@ export default function WriterTab({
   useHardwareBack(isActiveTab && activeSettingId !== null, handleExitSetting);
   useHardwareBack(isActiveTab && activeCharacterId !== null, handleExitCharacter);
   useHardwareBack(isActiveTab && isImmersive, () => setIsImmersive(false));
-  useHardwareBack(isActiveTab && isOverviewMode, () => setIsOverviewMode(false));
   useHardwareBack(isActiveTab && isSearchMode, () => {
     setIsSearchMode(false);
     setSearchQuery('');
@@ -187,8 +187,14 @@ export default function WriterTab({
   const handleImportSingleChapter = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeBook) return;
-    await importSingleChapterFile(file, activeBook, updateBook);
     e.target.value = '';
+    if (file.size > SINGLE_FILE_LIMIT) {
+      if (confirm('文件超过单章 2 MB 限制。改为按标题拆分并追加到当前作品？超长正文会自动分段。')) {
+        await importTxtFile(file, activeBook, setBooks, updateBook);
+      }
+      return;
+    }
+    await importSingleChapterFile(file, activeBook, updateBook);
   };
 
   const handleImportZip = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -206,6 +212,7 @@ export default function WriterTab({
   if (isOverviewMode && activeBook) {
     return (
       <BookReaderView
+        key={activeBook.id}
         activeBook={activeBook}
         readerSettings={readerSettings}
         setReaderSettings={setReaderSettings}
@@ -350,7 +357,6 @@ export default function WriterTab({
         onEnterSearch={() => setIsSearchMode(true)}
         onEnterReader={() => {
           setIsOverviewMode(true);
-          updateBook(activeBook.id, { lastOpenedAt: Date.now() }, true);
         }}
         onDeleteBook={deleteBook}
         onUpdateBook={updates => updateBook(activeBook.id, updates)}

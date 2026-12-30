@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Book, Chapter } from '../../types';
 import {
   ArrowDownAZ,
@@ -120,15 +120,26 @@ export function BookDetailChaptersTab({
     }
   };
 
-  let currentVolumeId = 'default';
-  const visibleChapters = activeBook.chapters.filter(c => {
-    if (c.isVolume) {
-      currentVolumeId = c.id;
-      return true;
+  // Number chapters and count volume contents once, even for filtered or reversed lists.
+  const { visibleChapters, numbers, counts } = useMemo(() => {
+    const numbers = new Map<string, number>();
+    const counts = new Map<string, number>();
+    const visibleChapters: Chapter[] = [];
+    let volume = '';
+    let number = 0;
+    for (const chapter of activeBook.chapters) {
+      if (chapter.isVolume) volume = chapter.id;
+      else {
+        numbers.set(chapter.id, number++);
+        counts.set(volume, (counts.get(volume) || 0) + 1);
+        if (collapsedVolumes.has(volume)) continue;
+      }
+      visibleChapters.push(chapter);
     }
-    return !collapsedVolumes.has(currentVolumeId);
-  });
-
+    return { visibleChapters, numbers, counts };
+  }, [activeBook.chapters, collapsedVolumes]);
+  const [limit, setLimit] = useState(() => Math.max(80,
+    Math.ceil((scrollPosRef?.current[activeBook.id] || 0) / 48) + 40));
   let displayChapters = [...visibleChapters];
   if (chapterSearchQuery) {
     displayChapters = displayChapters.filter(c =>
@@ -140,10 +151,32 @@ export function BookDetailChaptersTab({
 
   const isDndEnabled = !chapterSearchQuery && chapterSortOrder === 'asc';
   const volumes = activeBook.chapters.filter(c => c.isVolume);
+  const rows = displayChapters.slice(0, limit);
+  const selected = new Set(selectedChapterIds);
+  const items = rows.map(chapter => (
+    <SortableChapterItem
+      key={chapter.id}
+      chapter={chapter}
+      index={numbers.get(chapter.id) ?? -1}
+      onClick={() => {
+        if (chapter.isVolume) return;
+        if (isChapterSelectMode) toggleChapterSelection(chapter.id);
+        else onSelectChapter(chapter.id);
+      }}
+      onTitleChange={val => onUpdateChapter(activeBook.id, chapter.id, { title: val })}
+      onDelete={() => setChapterToDelete(chapter.id)}
+      isDraggable={isDndEnabled}
+      isSelectMode={isChapterSelectMode}
+      isSelected={selected.has(chapter.id)}
+      isCollapsed={collapsedVolumes.has(chapter.id)}
+      onToggleCollapse={() => toggleVolume(chapter.id)}
+      itemCount={counts.get(chapter.id) ?? 0}
+    />
+  ));
 
   return (
     <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
-      <div className="flex justify-between items-center mb-3 shrink-0">
+      <div className="writer-list-heading">
         <h2 className="font-bold text-gray-700">章节列表</h2>
         <div className="flex items-center gap-2 relative">
           {isChapterSelectMode ? (
@@ -152,7 +185,7 @@ export function BookDetailChaptersTab({
                 setIsChapterSelectMode(false);
                 setSelectedChapterIds([]);
               }}
-              className="text-gray-500 hover:text-gray-700 text-sm font-medium px-3 py-1.5 rounded-lg border border-gray-200 bg-white"
+              className="text-gray-500 hover:text-gray-700 text-sm font-medium px-3 py-1.5 rounded-lg border border-gray-200 bg-surface"
             >
               取消选择
             </button>
@@ -160,19 +193,20 @@ export function BookDetailChaptersTab({
             <>
               <button
                 onClick={() => onCreateVolume(activeBook.id)}
-                className="text-gray-500 hover:text-indigo-600 text-sm font-medium flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-gray-200"
+                className="text-gray-500 hover:text-brand-600 text-sm font-medium flex items-center gap-1 bg-surface px-2 py-1.5 rounded-lg border border-gray-200"
               >
                 <FolderPlus size={16} /> 新建分卷
               </button>
               <button
                 onClick={() => onCreateChapter(activeBook.id)}
-                className="text-indigo-600 hover:bg-indigo-50 text-sm font-medium flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-indigo-200"
+                className="text-brand-600 hover:bg-brand-50 text-sm font-medium flex items-center gap-1 bg-surface px-2 py-1.5 rounded-lg border border-brand-200"
               >
                 <Plus size={16} /> 新建章节
               </button>
               <button
+                aria-label="更多章节操作" aria-expanded={showChapterMenu}
                 onClick={() => setShowChapterMenu(!showChapterMenu)}
-                className="text-gray-500 hover:text-indigo-600 text-sm font-medium p-1.5 border border-gray-200 rounded-lg bg-white"
+                className="text-gray-500 hover:text-brand-600 text-sm font-medium p-1.5 border border-gray-200 rounded-lg bg-surface"
               >
                 <MoreHorizontal size={16} />
               </button>
@@ -183,7 +217,7 @@ export function BookDetailChaptersTab({
                     className="fixed inset-0 z-40"
                     onClick={() => setShowChapterMenu(false)}
                   ></div>
-                  <div className="absolute top-full right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
+                  <div className="absolute top-full right-0 mt-2 bg-surface rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
                     <button
                       onClick={() => {
                         setIsChapterSelectMode(true);
@@ -227,7 +261,7 @@ export function BookDetailChaptersTab({
 
       {/* Chapter Search & Sort Bar */}
       <div className="flex items-center gap-2 mb-3 shrink-0">
-        <div className="flex-1 relative bg-white border border-gray-200 rounded-lg flex items-center px-3 py-2 shadow-sm">
+        <div className="search-field">
           <Search size={16} className="text-gray-400" />
           <input
             type="text"
@@ -239,7 +273,7 @@ export function BookDetailChaptersTab({
           />
           {chapterSearchQuery && !isChapterSelectMode && (
             <button
-              onClick={() => setChapterSearchQuery('')}
+              aria-label="清空章节搜索" onClick={() => setChapterSearchQuery('')}
               className="text-gray-400 hover:text-gray-600"
             >
               <X size={14} />
@@ -248,8 +282,9 @@ export function BookDetailChaptersTab({
         </div>
         {!isChapterSelectMode && (
           <button
+            aria-label={chapterSortOrder === 'asc' ? '切换为倒序' : '切换为正序'}
             onClick={() => setChapterSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'))}
-            className="p-2 border border-gray-200 rounded-lg bg-white text-gray-600 hover:text-indigo-600 hover:border-indigo-200 transition-colors"
+            className="p-3 border border-gray-200 rounded-xl bg-surface text-gray-600 hover:text-brand-600 hover:border-brand-200 transition-colors"
           >
             {chapterSortOrder === 'asc' ? <ArrowDownAZ size={18} /> : <ArrowUpZA size={18} />}
           </button>
@@ -261,13 +296,17 @@ export function BookDetailChaptersTab({
         ref={chapterListScrollRef}
         onScroll={e => {
           if (scrollPosRef) {
-            scrollPosRef.current[activeBook.id] = (e.target as HTMLDivElement).scrollTop;
+            scrollPosRef.current[activeBook.id] = e.currentTarget.scrollTop;
+          }
+          const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+          if (limit < displayChapters.length && scrollHeight - scrollTop - clientHeight < 400) {
+            setLimit(limit + 80);
           }
         }}
         className="flex-1 overflow-y-auto min-h-0 space-y-2 pb-24"
       >
         {displayChapters.length === 0 ? (
-          <div className="text-center text-gray-400 py-10">未找到章节</div>
+          <div className="text-center text-gray-400 py-10">{chapterSearchQuery ? '未找到章节' : '暂无章节，点击「新建章节」开始写作。'}</div>
         ) : isDndEnabled ? (
           <DndContext
             sensors={sensors}
@@ -275,98 +314,23 @@ export function BookDetailChaptersTab({
             onDragEnd={handleChapterDragEnd}
           >
             <SortableContext
-              items={visibleChapters.map(c => c.id)}
+              items={rows.map(c => c.id)}
               strategy={verticalListSortingStrategy}
             >
-              {visibleChapters.map(chapter => {
-                const origIndex = activeBook.chapters.findIndex(c => c.id === chapter.id);
-                const chapterNum = activeBook.chapters.filter(
-                  (c, i) => i <= origIndex && !c.isVolume
-                ).length;
-
-                let itemCount = 0;
-                if (chapter.isVolume) {
-                  for (let i = origIndex + 1; i < activeBook.chapters.length; i++) {
-                    if (activeBook.chapters[i].isVolume) break;
-                    itemCount++;
-                  }
-                }
-
-                return (
-                  <SortableChapterItem
-                    key={chapter.id}
-                    chapter={chapter}
-                    index={chapterNum - 1}
-                    onClick={() => {
-                      if (isChapterSelectMode) {
-                        if (!chapter.isVolume) toggleChapterSelection(chapter.id);
-                      } else {
-                        if (!chapter.isVolume) onSelectChapter(chapter.id);
-                      }
-                    }}
-                    onTitleChange={val =>
-                      onUpdateChapter(activeBook.id, chapter.id, { title: val })
-                    }
-                    onDelete={() => setChapterToDelete(chapter.id)}
-                    isDraggable={true}
-                    isSelectMode={isChapterSelectMode}
-                    isSelected={selectedChapterIds.includes(chapter.id)}
-                    isCollapsed={collapsedVolumes.has(chapter.id)}
-                    onToggleCollapse={() => toggleVolume(chapter.id)}
-                    itemCount={itemCount}
-                  />
-                );
-              })}
+              {items}
             </SortableContext>
           </DndContext>
-        ) : (
-          <div>
-            {displayChapters.map(chapter => {
-              const origIndex = activeBook.chapters.findIndex(c => c.id === chapter.id);
-              const chapterNum = activeBook.chapters.filter(
-                (c, i) => i <= origIndex && !c.isVolume
-              ).length;
-
-              let itemCount = 0;
-              if (chapter.isVolume) {
-                for (let i = origIndex + 1; i < activeBook.chapters.length; i++) {
-                  if (activeBook.chapters[i].isVolume) break;
-                  itemCount++;
-                }
-              }
-
-              return (
-                <SortableChapterItem
-                  key={chapter.id}
-                  chapter={chapter}
-                  index={chapterNum - 1}
-                  onClick={() => {
-                    if (isChapterSelectMode) {
-                      if (!chapter.isVolume) toggleChapterSelection(chapter.id);
-                    } else {
-                      if (!chapter.isVolume) onSelectChapter(chapter.id);
-                    }
-                  }}
-                  onTitleChange={val =>
-                    onUpdateChapter(activeBook.id, chapter.id, { title: val })
-                  }
-                  onDelete={() => setChapterToDelete(chapter.id)}
-                  isDraggable={false}
-                  isSelectMode={isChapterSelectMode}
-                  isSelected={selectedChapterIds.includes(chapter.id)}
-                  isCollapsed={collapsedVolumes.has(chapter.id)}
-                  onToggleCollapse={() => toggleVolume(chapter.id)}
-                  itemCount={itemCount}
-                />
-              );
-            })}
-          </div>
+        ) : items}
+        {limit < displayChapters.length && (
+          <button className="w-full p-3 text-sm text-brand-600" onClick={() => setLimit(limit + 80)}>
+            显示更多章节
+          </button>
         )}
       </div>
 
       {/* Select Mode Action Bar */}
       {isChapterSelectMode && (
-        <div className="absolute bottom-4 left-0 right-0 bg-white border border-indigo-100 shadow-xl rounded-2xl p-3 flex gap-3 z-20 animate-in slide-in-from-bottom flex-wrap">
+        <div className="absolute bottom-4 left-0 right-0 bg-surface border border-brand-100 shadow-xl rounded-2xl p-3 flex gap-3 z-20 animate-in slide-in-from-bottom flex-wrap">
           <button
             onClick={() => {
               if (
@@ -378,7 +342,7 @@ export function BookDetailChaptersTab({
                   activeBook.chapters.filter(c => !c.isVolume).map(c => c.id)
                 );
             }}
-            className="px-4 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 rounded-lg hover:bg-indigo-100 flex-1 whitespace-nowrap"
+            className="px-4 py-2 text-sm font-medium text-brand-700 bg-brand-50 rounded-lg hover:bg-brand-100 flex-1 whitespace-nowrap"
           >
             全选/取消
           </button>
@@ -388,7 +352,7 @@ export function BookDetailChaptersTab({
               setShowVolumeSelectModal(true);
             }}
             disabled={selectedChapterIds.length === 0}
-            className={`px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 flex-1 whitespace-nowrap ${
+            className={`px-4 py-2 text-sm font-medium text-white bg-action rounded-lg hover:bg-action flex-1 whitespace-nowrap ${
               selectedChapterIds.length === 0 ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -409,9 +373,9 @@ export function BookDetailChaptersTab({
       {/* Volume Selection Modal */}
       {showVolumeSelectModal && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex justify-center items-end sm:items-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative">
             <button
-              onClick={() => setShowVolumeSelectModal(false)}
+              aria-label="关闭分卷选择" onClick={() => setShowVolumeSelectModal(false)}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
             >
               <X size={20} />
@@ -425,7 +389,7 @@ export function BookDetailChaptersTab({
                 <button
                   key={vol.id}
                   onClick={() => handleMoveToVolume(vol.id)}
-                  className="w-full text-left p-3 border border-gray-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 text-sm font-medium text-gray-700 transition-colors"
+                  className="w-full text-left p-3 border border-gray-200 rounded-xl hover:bg-brand-50 hover:border-brand-200 text-sm font-medium text-gray-700 transition-colors"
                 >
                   {vol.title}
                 </button>
@@ -444,7 +408,7 @@ export function BookDetailChaptersTab({
       {/* Delete Single Chapter Modal */}
       {chapterToDelete && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除章节</h2>
             <p className="text-gray-500 mb-6">确定要删除该章节吗？此操作不可恢复。</p>
             <div className="flex justify-end gap-2">
@@ -471,7 +435,7 @@ export function BookDetailChaptersTab({
       {/* Batch Delete Chapters Modal */}
       {showBatchDeleteConfirm && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">批量删除</h2>
             <p className="text-gray-500 mb-6">
               确定要删除选中的 {selectedChapterIds.length} 个章节吗？此操作不可恢复。

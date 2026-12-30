@@ -129,11 +129,11 @@ export function DocItemList({
   return (
     <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
       {/* Header controls */}
-      <div className="flex justify-between items-center mb-3 shrink-0">
+      <div className="writer-list-heading">
         <div className="flex items-center gap-2">
           <h2 className="font-bold text-gray-700">{title}</h2>
           {isSelectMode && (
-            <span className="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-medium">
+            <span className="text-xs bg-brand-50 text-brand-600 px-2 py-0.5 rounded-full font-medium">
               已选 {selectedItemIds.length} 项
             </span>
           )}
@@ -146,7 +146,7 @@ export function DocItemList({
                 setIsSelectMode(false);
                 setSelectedItemIds([]);
               }}
-              className="text-gray-600 hover:text-gray-800 text-sm font-medium bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm"
+              className="text-gray-600 hover:text-gray-800 text-sm font-medium bg-surface px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm"
             >
               取消选择
             </button>
@@ -154,14 +154,14 @@ export function DocItemList({
             <>
               <button
                 onClick={onAddGroup}
-                className="text-gray-500 hover:text-indigo-600 text-sm font-medium flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-gray-200"
+                className="text-gray-500 hover:text-brand-600 text-sm font-medium flex items-center gap-1 bg-surface px-2 py-1.5 rounded-lg border border-gray-200"
                 title="新建分组"
               >
                 <FolderPlus size={16} /> 新建分组
               </button>
               <button
                 onClick={onAddItem}
-                className="text-indigo-600 hover:bg-indigo-50 text-sm font-medium flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-indigo-200"
+                className="text-brand-600 hover:bg-brand-50 text-sm font-medium flex items-center gap-1 bg-surface px-2 py-1.5 rounded-lg border border-brand-200"
                 title="新建内容"
               >
                 <Plus size={16} /> 新建内容
@@ -172,10 +172,10 @@ export function DocItemList({
                     setIsSelectMode(true);
                     setSelectedItemIds([]);
                   }}
-                  className="text-gray-500 hover:text-indigo-600 text-sm font-medium flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-gray-200"
+                  className="text-gray-500 hover:text-brand-600 text-sm font-medium flex items-center gap-1 bg-surface px-2 py-1.5 rounded-lg border border-gray-200"
                   title="批量管理"
                 >
-                  <CheckSquare size={16} /> 批量管理
+                  <CheckSquare size={16} /><span className="hidden sm:inline">批量管理</span>
                 </button>
               )}
             </>
@@ -219,10 +219,10 @@ export function DocItemList({
                       }}
                       className={`w-5 h-5 rounded border flex items-center justify-center transition-colors shrink-0 ${
                         isAllChildrenSelected
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                          ? 'bg-action border-brand-600 text-white'
                           : isSomeChildrenSelected
-                          ? 'bg-indigo-100 border-indigo-400 text-indigo-700'
-                          : 'border-gray-300 bg-white hover:border-indigo-400'
+                          ? 'bg-brand-100 border-brand-400 text-brand-700'
+                          : 'border-gray-300 bg-surface hover:border-brand-400'
                       }`}
                       title={
                         childIds.length === 0
@@ -234,7 +234,7 @@ export function DocItemList({
                     >
                       {isAllChildrenSelected && <Check size={14} />}
                       {isSomeChildrenSelected && (
-                        <div className="w-2 h-2 bg-indigo-600 rounded-sm" />
+                        <div className="w-2 h-2 bg-action rounded-sm" />
                       )}
                     </button>
                   ) : null}
@@ -245,7 +245,7 @@ export function DocItemList({
                       e.stopPropagation();
                       toggleVolume(item.id);
                     }}
-                    className="text-gray-400 hover:text-gray-600 px-1 shrink-0"
+                    className="text-gray-500 hover:text-gray-600 p-2 shrink-0"
                     title={isCollapsed ? '展开分组' : '折叠分组'}
                   >
                     <span
@@ -274,7 +274,7 @@ export function DocItemList({
                         }
                       }}
                       onClick={e => e.stopPropagation()}
-                      className="text-sm font-bold text-gray-700 bg-white border-b border-indigo-400 outline-none w-48 ml-1 px-1 rounded"
+                      className="text-sm font-bold text-gray-700 bg-surface border-b border-brand-400 outline-none w-48 ml-1 px-1 rounded"
                     />
                   ) : (
                     <div className="flex items-center gap-2 ml-1 flex-1 truncate">
@@ -283,7 +283,7 @@ export function DocItemList({
                       </span>
                       <span className="text-xs text-gray-400 shrink-0">({childIds.length})</span>
                       {isSelectMode && childIds.length > 0 && (
-                        <span className="text-[11px] text-indigo-500 font-normal shrink-0">
+                        <span className="text-[11px] text-brand-500 font-normal shrink-0">
                           (点击选全组)
                         </span>
                       )}
@@ -299,7 +299,7 @@ export function DocItemList({
                             e.stopPropagation();
                             onAddItemToVolume(item.id);
                           }}
-                          className="p-1.5 text-gray-500 hover:text-indigo-600 bg-white shadow-sm border border-gray-200 rounded-full hover:border-indigo-200 transition-colors"
+                          className="p-1.5 text-gray-500 hover:text-brand-600 bg-surface shadow-sm border border-gray-200 rounded-full hover:border-brand-200 transition-colors"
                           title="在此分组下新建"
                         >
                           <Plus size={14} />
@@ -311,7 +311,7 @@ export function DocItemList({
                           // Deleting a group/volume deletes directly without prompt
                           deleteItem(item.id);
                         }}
-                        className="p-1.5 text-gray-500 hover:text-red-500 bg-white shadow-sm border border-gray-200 rounded-full hover:border-red-200 transition-colors"
+                        className="p-1.5 text-gray-500 hover:text-red-500 bg-surface shadow-sm border border-gray-200 rounded-full hover:border-red-200 transition-colors"
                         title="删除分组"
                       >
                         <Trash2 size={14} />
@@ -335,11 +335,11 @@ export function DocItemList({
                     onSelect(item.id);
                   }
                 }}
-                className={`bg-white p-3.5 sm:p-4 rounded-xl shadow-sm border flex justify-between items-center cursor-pointer active:scale-[0.99] transition-all ${
+                className={`bg-surface p-3.5 sm:p-4 rounded-xl shadow-sm border flex justify-between items-center cursor-pointer active:scale-[0.99] transition-all ${
                   isSelectMode && isSelected
-                    ? 'border-indigo-500 bg-indigo-50/50'
+                    ? 'border-brand-500 bg-brand-50/50'
                     : activeId === item.id
-                    ? 'border-indigo-500 bg-indigo-50/30'
+                    ? 'border-brand-500 bg-brand-50/30'
                     : 'border-gray-100 hover:border-gray-200'
                 }`}
               >
@@ -349,15 +349,22 @@ export function DocItemList({
                     <div
                       className={`w-5 h-5 rounded border flex items-center justify-center mr-3 shrink-0 transition-colors ${
                         isSelected
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
-                          : 'border-gray-300 bg-white'
+                          ? 'bg-action border-brand-600 text-white'
+                          : 'border-gray-300 bg-surface'
                       }`}
                     >
                       {isSelected && <Check size={14} />}
                     </div>
                   )}
 
-                  <div className="flex-1 truncate">
+                  <div className="flex-1 truncate" tabIndex={0} role="button"
+                    aria-pressed={isSelectMode ? isSelected : undefined}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        event.currentTarget.click();
+                      }
+                    }}>
                     <span className="font-medium text-gray-800 text-sm sm:text-base">
                       {item.title || '无标题'}
                     </span>
@@ -376,7 +383,7 @@ export function DocItemList({
                         title: item.title || '无标题'
                       });
                     }}
-                    className="p-1.5 text-gray-500 hover:text-red-500 bg-white shadow-sm border border-gray-200 rounded-full hover:border-red-200 shrink-0 transition-colors"
+                    className="p-1.5 text-gray-500 hover:text-red-500 bg-surface shadow-sm border border-gray-200 rounded-full hover:border-red-200 shrink-0 transition-colors"
                     title="删除内容"
                   >
                     <Trash2 size={14} />
@@ -390,10 +397,10 @@ export function DocItemList({
 
       {/* Batch Action Bar (Sticky at bottom when in select mode) */}
       {isSelectMode && (
-        <div className="absolute bottom-3 left-0 right-0 bg-white border border-indigo-100 shadow-xl rounded-2xl p-3 flex gap-2 sm:gap-3 z-30 animate-in slide-in-from-bottom flex-wrap">
+        <div className="absolute bottom-3 left-0 right-0 bg-surface border border-brand-100 shadow-xl rounded-2xl p-3 flex gap-2 sm:gap-3 z-30 animate-in slide-in-from-bottom flex-wrap">
           <button
             onClick={handleSelectAll}
-            className="px-3 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 rounded-lg hover:bg-indigo-100 flex-1 whitespace-nowrap text-center transition-colors"
+            className="px-3 py-2 text-xs sm:text-sm font-medium text-brand-700 bg-brand-50 rounded-lg hover:bg-brand-100 flex-1 whitespace-nowrap text-center transition-colors"
           >
             {selectedItemIds.length === totalNonVolumeItems ? '取消全选' : '全选'}
           </button>
@@ -405,7 +412,7 @@ export function DocItemList({
                 setShowVolumeSelectModal(true);
               }}
               disabled={selectedItemIds.length === 0}
-              className={`px-3 py-2 text-xs sm:text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 flex-1 whitespace-nowrap text-center transition-colors ${
+              className={`px-3 py-2 text-xs sm:text-sm font-medium text-white bg-action rounded-lg hover:bg-action flex-1 whitespace-nowrap text-center transition-colors ${
                 selectedItemIds.length === 0 ? 'opacity-40 cursor-not-allowed' : ''
               }`}
             >
@@ -431,7 +438,7 @@ export function DocItemList({
       {/* Single Item Deletion Confirmation Modal */}
       {itemToDelete && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除内容</h2>
             <p className="text-gray-500 mb-6">
               确定要删除“{itemToDelete.title}”吗？此操作不可恢复。
@@ -460,7 +467,7 @@ export function DocItemList({
       {/* Batch Delete Confirmation Modal */}
       {showBatchDeleteConfirm && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">批量删除</h2>
             <p className="text-gray-500 mb-6">
               确定要删除选中的 {selectedItemIds.length} 项内容吗？此操作不可恢复。
@@ -486,7 +493,7 @@ export function DocItemList({
       {/* Move Selected Items to Volume Modal */}
       {showVolumeSelectModal && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex justify-center items-end sm:items-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative animate-in fade-in zoom-in-95">
             <button
               onClick={() => setShowVolumeSelectModal(false)}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
@@ -499,7 +506,7 @@ export function DocItemList({
                 <button
                   key={vol.id}
                   onClick={() => handleConfirmMoveToVolume(vol.id)}
-                  className="w-full text-left p-3 border border-gray-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 text-sm font-medium text-gray-700 transition-colors"
+                  className="w-full text-left p-3 border border-gray-200 rounded-xl hover:bg-brand-50 hover:border-brand-200 text-sm font-medium text-gray-700 transition-colors"
                 >
                   {vol.title}
                 </button>

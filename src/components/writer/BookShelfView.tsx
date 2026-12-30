@@ -5,12 +5,11 @@ import {
   CheckSquare,
   Download,
   MoreVertical,
-  Plus,
-  Settings as SettingsIcon,
   Trash2,
   Upload,
   X
 } from 'lucide-react';
+import { LibraryPage } from '../LibraryPage';
 import { BookItem } from './BookItem';
 import { StatsModalData } from './types';
 
@@ -62,9 +61,9 @@ export function BookShelfView({
   }, [books]);
 
   return (
-    <div className="flex flex-col h-full bg-[#f8f9fa] relative">
-      <div className="p-4 flex items-center justify-between border-b bg-white">
-        {isSelectMode ? (
+    <>
+      <LibraryPage section="writer" count={sortedBooks.length} onCreate={onCreateBook} onSettings={onOpenSettings}
+        selection={isSelectMode && (
           <div className="flex items-center justify-between w-full">
             <button
               onClick={() => {
@@ -85,7 +84,7 @@ export function BookShelfView({
                     setSelectedBookIds(sortedBooks.map(b => b.id));
                   }
                 }}
-                className="text-indigo-600 font-medium text-sm"
+                className="text-brand-600 font-medium text-sm"
               >
                 {selectedBookIds.length === sortedBooks.length ? '全不选' : '全选'}
               </button>
@@ -100,11 +99,10 @@ export function BookShelfView({
               )}
             </div>
           </div>
-        ) : (
+        )}
+        actions={
           <>
-            <h1 className="text-xl font-bold text-gray-800">作品</h1>
-            <div className="flex items-center gap-1">
-              <button
+            <button
                 onClick={() => {
                   const today = new Date().toDateString();
                   const saved = localStorage.getItem(`writer_stats_${today}`);
@@ -120,25 +118,18 @@ export function BookShelfView({
                     speed
                   });
                 }}
-                className="p-2 text-gray-600 hover:text-indigo-600 rounded-full"
+                className="p-2 text-gray-600 hover:text-brand-600 rounded-full"
                 title="今日码字统计"
               >
-                <BarChart2 size={20} />
-              </button>
-              <button
-                onClick={onOpenSettings}
-                className="p-2 text-gray-600 hover:text-indigo-600 rounded-full"
-                title="设置"
-              >
-                <SettingsIcon size={20} />
+                <BarChart2 size={20} /><span>今日统计</span>
               </button>
               <div className="relative">
                 <button
                   onClick={() => setShowDropdown(!showDropdown)}
-                  className="p-2 text-gray-600 hover:text-indigo-600 rounded-full"
+                  className="p-2 text-gray-600 hover:text-brand-600 rounded-full"
                   title="更多"
                 >
-                  <MoreVertical size={20} />
+                  <MoreVertical size={20} /><span>更多</span>
                 </button>
                 {showDropdown && (
                   <>
@@ -146,7 +137,7 @@ export function BookShelfView({
                       className="fixed inset-0 z-40"
                       onClick={() => setShowDropdown(false)}
                     ></div>
-                    <div className="absolute right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
+                    <div className="absolute right-0 mt-2 bg-surface rounded-xl shadow-lg border border-gray-100 py-2 min-w-[140px] z-50">
                       <button
                         onClick={() => {
                           setIsSelectMode(true);
@@ -193,34 +184,48 @@ export function BookShelfView({
                   </>
                 )}
               </div>
-            </div>
           </>
-        )}
-      </div>
+        }>
+        <div className="shelf-grid">
+          {sortedBooks.map(book => (
+            <BookItem
+              key={book.id}
+              book={book}
+              isSelectMode={isSelectMode}
+              isSelected={selectedBookIds.includes(book.id)}
+              onLongPress={() => onBookLongPress(book.id)}
+              onClick={() => {
+                if (isSelectMode) onToggleBookSelection(book.id);
+                else onEnterBook(book.id);
+              }}
+            />
+          ))}
+        </div>
+      </LibraryPage>
 
       {/* Stats Modal */}
       {statsModal && (
-        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative">
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 relative">
             <button
-              onClick={() => setStatsModal(null)}
+              aria-label="关闭统计" onClick={() => setStatsModal(null)}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
             >
               <X size={20} />
             </button>
             <h2 className="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2">
-              <BarChart2 className="text-indigo-600" size={20} />
+              <BarChart2 className="text-brand-600" size={20} />
               今日码字统计
             </h2>
             <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="bg-indigo-50/50 p-4 rounded-xl">
+              <div className="bg-brand-50/50 p-4 rounded-xl">
                 <span className="text-xs text-gray-500 block mb-1">今日字数</span>
-                <span className="text-2xl font-bold text-indigo-600">{statsModal.words}</span>
+                <span className="text-2xl font-bold text-brand-600">{statsModal.words}</span>
                 <span className="text-xs text-gray-400 ml-1">字</span>
               </div>
-              <div className="bg-green-50/50 p-4 rounded-xl">
+              <div className="bg-gray-50 p-4 rounded-xl">
                 <span className="text-xs text-gray-500 block mb-1">码字时长</span>
-                <span className="text-2xl font-bold text-green-600">{statsModal.minutes}</span>
+                <span className="text-2xl font-bold text-brand-600">{statsModal.minutes}</span>
                 <span className="text-xs text-gray-400 ml-1">分钟</span>
               </div>
             </div>
@@ -234,44 +239,6 @@ export function BookShelfView({
           </div>
         </div>
       )}
-
-      {/* Book List Content */}
-      <div className="flex-1 overflow-y-auto p-4 max-w-3xl mx-auto w-full">
-        {sortedBooks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-            <p>暂无作品，点击下方按钮开始创作吧</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {sortedBooks.map(book => (
-              <BookItem
-                key={book.id}
-                book={book}
-                isSelectMode={isSelectMode}
-                isSelected={selectedBookIds.includes(book.id)}
-                onLongPress={() => onBookLongPress(book.id)}
-                onClick={() => {
-                  if (isSelectMode) {
-                    onToggleBookSelection(book.id);
-                  } else {
-                    onEnterBook(book.id);
-                  }
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {!isSelectMode && (
-        <button
-          onClick={onCreateBook}
-          className="absolute bottom-6 right-6 p-4 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition-colors z-10 active:scale-95"
-          title="新建作品"
-        >
-          <Plus size={24} />
-        </button>
-      )}
-    </div>
+    </>
   );
 }

@@ -19,7 +19,7 @@ export function StorageStatusView({ status, switching }: { status?: StorageStatu
   }
 
   if (switching) {
-    return <div className="loading-placeholder absolute inset-x-0 top-0 z-20 h-0.5 bg-indigo-400"
+    return <div className="loading-placeholder absolute inset-x-0 top-0 z-20 h-0.5 bg-brand-400"
       role="status" aria-label="正在切换页面" aria-busy="true" />;
   }
 
@@ -27,7 +27,7 @@ export function StorageStatusView({ status, switching }: { status?: StorageStatu
     <div className="loading-placeholder p-4 space-y-5" role="status" aria-label="正在读取本机内容" aria-busy="true">
       <div className="h-5 w-20 rounded bg-gray-200" />
       {[0, 1, 2].map(row => (
-        <div key={row} className="space-y-3 rounded-xl border border-gray-100 bg-white p-4">
+        <div key={row} className="space-y-3 rounded-xl border border-gray-100 bg-surface p-4">
           <div className="h-4 w-1/3 rounded bg-gray-200" />
           <div className="h-3 w-5/6 rounded bg-gray-100" />
           <div className="h-3 w-1/2 rounded bg-gray-100" />

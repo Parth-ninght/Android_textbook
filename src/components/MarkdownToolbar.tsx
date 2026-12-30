@@ -39,7 +39,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
   textareaRef,
   richEditorRef,
-  containerClassName = 'flex items-center justify-around py-3 px-2 border-t text-gray-500 bg-white',
+  containerClassName = 'format-tools flex items-center justify-around border-t',
   viewMode = 'raw'
 }) => {
   const [showTextFormat, setShowTextFormat] = useState(false);
@@ -410,8 +410,8 @@ export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
           <div className="flex-1 min-w-[1rem]" />
           <button
             type="button"
-            onClick={() => setShowTextFormat(false)}
-            className="p-2 hover:bg-gray-100 rounded text-gray-400 flex-shrink-0 flex justify-center sticky right-0 bg-white shadow-[-8px_0_10px_-5px_rgba(0,0,0,0.1)]"
+            aria-label="收起文本格式" onClick={() => setShowTextFormat(false)}
+            className="p-2 hover:bg-gray-100 rounded text-gray-400 flex-shrink-0 flex justify-center sticky right-0 bg-surface shadow-[-8px_0_10px_-5px_rgba(0,0,0,0.1)]"
           >
             <X size={20} />
           </button>
@@ -426,7 +426,7 @@ export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
             className="p-2 hover:bg-gray-100 rounded flex-1 flex justify-center"
             title="插入录音"
           >
-            <Mic size={22} />
+            <Mic size={20} /><span>录音</span>
           </button>
           <button
             type="button"
@@ -436,7 +436,7 @@ export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
             className="p-2 hover:bg-gray-100 rounded flex-1 flex justify-center"
             title="插入图片"
           >
-            <ImageIcon size={22} />
+            <ImageIcon size={20} /><span>图片</span>
           </button>
           <button
             type="button"
@@ -448,7 +448,7 @@ export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
             className="p-2 hover:bg-gray-100 rounded flex-1 flex justify-center"
             title="文本格式"
           >
-            <Type size={22} />
+            <Type size={20} /><span>格式</span>
           </button>
         </div>
       )}

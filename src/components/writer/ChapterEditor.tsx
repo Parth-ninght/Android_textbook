@@ -90,28 +90,28 @@ export function ChapterEditor({
 
   return (
     <div
-      className={`flex flex-col h-full relative overflow-hidden ${
-        !isImmersive ? 'bg-white text-gray-800' : ''
+      className={`writer-editor relative overflow-hidden ${
+        !isImmersive ? 'bg-surface text-gray-800' : ''
       }`}
       style={immersiveStyle}
     >
       {!isImmersive && (
-        <div className="flex items-center justify-between p-4 border-b">
-          <button onClick={onExit} className="p-2 -ml-2 text-gray-600">
+        <div className="editor-toolbar">
+          <button onClick={onExit} aria-label="返回作品">
             <ChevronLeft size={24} />
           </button>
-          <div className="flex gap-4 items-center">
+          <div className="editor-actions">
             <span className="text-xs text-gray-400">{activeChapter.wordCount} 字</span>
             <button
               onClick={onUndo}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="撤销"
             >
               <Undo size={20} />
             </button>
             <button
               onClick={onRedo}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="重做"
             >
               <Redo size={20} />
@@ -120,14 +120,14 @@ export function ChapterEditor({
               onClick={() => {
                 exportToTxt(activeChapter.title || '无标题', activeChapter.content);
               }}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="直接导出当前单章"
             >
               <Download size={20} />
             </button>
             <button
               onClick={() => setIsImmersive(true)}
-              className="p-2 text-gray-600 hover:text-indigo-600"
+              className="p-2 text-gray-600 hover:text-brand-600"
               title="沉浸模式"
             >
               <EyeOff size={20} />
@@ -137,8 +137,8 @@ export function ChapterEditor({
                 setIsQuickViewOpen(true);
                 setQuickViewHeight(75);
               }}
-              className={`p-2 hover:text-indigo-600 ${
-                isQuickViewOpen ? 'text-indigo-600' : 'text-gray-600'
+              className={`p-2 hover:text-brand-600 ${
+                isQuickViewOpen ? 'text-brand-600' : 'text-gray-600'
               }`}
               title="快捷查看"
             >
@@ -146,7 +146,7 @@ export function ChapterEditor({
             </button>
             <button
               onClick={() => setIsDeleting(true)}
-              className="p-2 -mr-2 text-red-500"
+              className="text-red-500"
               title="删除章节"
             >
               <Trash2 size={20} />
@@ -158,8 +158,8 @@ export function ChapterEditor({
       {isImmersive && (
         <div className="absolute top-4 right-4 z-50">
           <button
-            onClick={() => setIsImmersive(false)}
-            className="p-2 text-gray-500 hover:text-white bg-gray-800/50 rounded-full"
+            aria-label="退出沉浸模式" onClick={() => setIsImmersive(false)}
+            className="p-3 text-white bg-black/60 rounded-full"
           >
             <EyeOff size={20} />
           </button>
@@ -168,7 +168,7 @@ export function ChapterEditor({
 
       {isDeleting && (
         <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
+          <div className="bg-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl p-6 animate-in fade-in zoom-in-95">
             <h2 className="text-lg font-bold text-gray-800 mb-2">删除章节</h2>
             <p className="text-gray-500 mb-6">确定要删除该章节吗？此操作不可恢复。</p>
             <div className="flex justify-end gap-2">
@@ -192,7 +192,7 @@ export function ChapterEditor({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-6 flex flex-col max-w-3xl mx-auto w-full">
+      <div className={`writing-paper ${isQuickViewOpen ? 'with-reference' : ''}`}>
         <DebouncedInput
           key={`title-${activeChapter.id}`}
           type="text"
@@ -219,19 +219,19 @@ export function ChapterEditor({
       {/* Quick View Drawer */}
       {isQuickViewOpen && (
         <div
-          className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] rounded-t-2xl flex flex-col transition-transform z-40"
-          style={{ height: `${quickViewHeight}vh` }}
+          className="reference-panel"
+          style={{ '--drawer-height': `${quickViewHeight}dvh` } as React.CSSProperties}
         >
           <div className="flex flex-col border-b border-gray-100 bg-gray-50/50 rounded-t-2xl relative pt-2 px-4">
             <div
-              className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-8 cursor-ns-resize flex items-center justify-center z-50"
+              className="reference-handle absolute top-0 left-1/2 -translate-x-1/2 w-full h-8 cursor-ns-resize flex items-center justify-center z-50"
               onMouseDown={startQuickViewDrag}
               onTouchStart={startQuickViewDrag}
             >
               <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
             </div>
 
-            <div className="flex gap-6 mt-4 relative z-10 w-full items-center">
+            <div className="flex gap-2 sm:gap-4 mt-5 relative z-10 w-full items-center">
               <button
                 onClick={() => {
                   setQuickViewTab('outlines');
@@ -239,7 +239,7 @@ export function ChapterEditor({
                 }}
                 className={`pb-2 px-2 text-sm font-bold ${
                   quickViewTab === 'outlines'
-                    ? 'border-b-2 border-indigo-600 text-indigo-600'
+                    ? 'border-b-2 border-brand-600 text-brand-600'
                     : 'text-gray-500 hover:text-gray-700 border-b-2 border-transparent'
                 }`}
               >
@@ -252,7 +252,7 @@ export function ChapterEditor({
                 }}
                 className={`pb-2 px-2 text-sm font-bold ${
                   quickViewTab === 'characters'
-                    ? 'border-b-2 border-indigo-600 text-indigo-600'
+                    ? 'border-b-2 border-brand-600 text-brand-600'
                     : 'text-gray-500 hover:text-gray-700 border-b-2 border-transparent'
                 }`}
               >
@@ -265,7 +265,7 @@ export function ChapterEditor({
                 }}
                 className={`pb-2 px-2 text-sm font-bold ${
                   quickViewTab === 'settings'
-                    ? 'border-b-2 border-indigo-600 text-indigo-600'
+                    ? 'border-b-2 border-brand-600 text-brand-600'
                     : 'text-gray-500 hover:text-gray-700 border-b-2 border-transparent'
                 }`}
               >
@@ -273,7 +273,7 @@ export function ChapterEditor({
               </button>
               <div className="flex-1" />
               <button
-                onClick={() => setIsQuickViewOpen(false)}
+                aria-label="关闭快捷查看" onClick={() => setIsQuickViewOpen(false)}
                 className="pb-2 p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
               >
                 <X size={18} />
@@ -281,9 +281,9 @@ export function ChapterEditor({
             </div>
           </div>
 
-          <div className="flex-1 overflow-hidden flex bg-white">
+          <div className="flex-1 overflow-hidden flex bg-surface">
             {!quickViewActiveItemId ? (
-              <div className="w-full h-full overflow-y-auto p-4 max-w-3xl mx-auto">
+              <div className="flex flex-col w-full min-h-0 p-3">
                 <DocItemList
                   items={activeBook[quickViewTab] || []}
                   title={
@@ -318,7 +318,7 @@ export function ChapterEditor({
               <div className="w-full h-full overflow-y-auto p-6 flex flex-col max-w-3xl mx-auto">
                 <button
                   onClick={() => setQuickViewActiveItemId(null)}
-                  className="text-gray-500 flex items-center mb-6 hover:text-indigo-600 transition-colors w-fit font-medium text-sm"
+                  className="text-gray-500 flex items-center mb-6 hover:text-brand-600 transition-colors w-fit font-medium text-sm"
                 >
                   <ChevronLeft size={18} className="mr-1" /> 返回列表
                 </button>
@@ -338,7 +338,7 @@ export function ChapterEditor({
                         onChange={value =>
                           onUpdateDocItem(quickViewTab, item.id, { title: value })
                         }
-                        className="text-2xl font-bold w-full outline-none mb-6 bg-transparent border-b border-transparent hover:border-gray-200 focus:border-indigo-300 pb-2 transition-colors text-gray-800"
+                        className="text-2xl font-bold w-full outline-none mb-6 bg-transparent border-b border-transparent hover:border-gray-200 focus:border-brand-300 pb-2 transition-colors text-gray-800"
                       />
                       {!item.isVolume && (
                         <DebouncedTextarea
@@ -348,7 +348,7 @@ export function ChapterEditor({
                             onUpdateDocItem(quickViewTab, item.id, { content: value })
                           }
                           placeholder="开始记录内容..."
-                          className="w-full flex-1 resize-none outline-none text-gray-700 leading-relaxed bg-transparent hover:bg-gray-50 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition-all rounded-lg p-2"
+                          className="w-full flex-1 resize-none outline-none text-gray-700 leading-relaxed bg-transparent hover:bg-gray-50 focus:bg-surface focus:ring-2 focus:ring-brand-100 transition-all rounded-lg p-2"
                         />
                       )}
                     </div>

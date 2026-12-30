@@ -56,6 +56,7 @@ export interface Book {
   characters?: DocItem[];
   lastReadChapterId?: string;
   lastReadPage?: number;
+  lastReadPosition?: { chapterId: string; offset: number; page: number };
   updatedAt: number;
   order?: number;
 }
